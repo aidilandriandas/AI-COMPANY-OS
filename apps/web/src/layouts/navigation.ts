@@ -1,0 +1,30 @@
+export interface NavItem {
+  key: string;
+  label: string;
+  icon: string;
+  /** Fase saat halaman ini dibangun. Item dengan fase > fase aktif ditampilkan nonaktif. */
+  phase: number;
+  /** Path halaman (hanya untuk halaman yang sudah dibangun). */
+  path?: string;
+  /** Permission yang dibutuhkan; item disembunyikan bila user tidak memilikinya. */
+  permission?: string;
+}
+
+export const NAV_ITEMS: NavItem[] = [
+  { key: "dashboard", label: "Executive Dashboard", icon: "◧", phase: 1, path: "/", permission: "dashboard:read" },
+  { key: "missions", label: "Mission Center", icon: "◎", phase: 4 },
+  { key: "employees", label: "Employee Center", icon: "◉", phase: 5 },
+  { key: "workflow", label: "Workflow Studio", icon: "⇄", phase: 6 },
+  { key: "office", label: "AI Office", icon: "▦", phase: 5 },
+  { key: "production", label: "Production Monitor", icon: "▶", phase: 6 },
+  { key: "brain", label: "Brain Explorer", icon: "✺", phase: 3 },
+  { key: "library", label: "Content & Assets", icon: "▤", phase: 7 },
+  { key: "approval", label: "Approval Center", icon: "✓", phase: 8 },
+  { key: "publishing", label: "Publishing Center", icon: "↑", phase: 8 },
+  { key: "analytics", label: "Analytics Center", icon: "◔", phase: 10 },
+  { key: "finance", label: "Finance & Budget", icon: "¤", phase: 10 },
+  { key: "integrations", label: "Integrations & Tools", icon: "⚙", phase: 9 },
+  { key: "users", label: "Users & Access", icon: "☺", phase: 2, path: "/users", permission: "users:read" },
+  { key: "audit", label: "Audit Log", icon: "☷", phase: 2, path: "/audit", permission: "audit:read" },
+  { key: "settings", label: "Settings", icon: "☰", phase: 4 },
+];

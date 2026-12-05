@@ -1,0 +1,193 @@
+"""Konfigurasi aplikasi dari environment / file .env.
+
+Semua nilai dibaca di backend saja. Rahasia (API key, JWT secret, encryption key)
+tidak pernah dikirim ke frontend dan tidak boleh muncul di log.
+"""
+
+from __future__ import annotations
+
+import secrets
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+APP_VERSION = "0.2.0"
+CURRENT_PHASE = 2
+
+INSECURE_SECRET_VALUES = {"", "change-me", "changeme", "secret", "dev-secret"}
+
+
+class UnsafeConfigurationError(RuntimeError):
+    """Dilempar saat konfigurasi melanggar aturan keamanan yang terkunci."""
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # --- Aplikasi ---
+    app_name: str = "AI_COMPANY_OS"
+    app_env: Literal["development", "test", "staging", "production"] = "development"
+    app_debug: bool = True
+    app_timezone: str = "Asia/Makassar"
+    app_language: str = "id"
+    api_host: str = "127.0.0.1"
+    api_port: int = 8000
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,tauri://localhost,http://tauri.localhost"
+
+    # --- Infrastruktur ---
+    database_url: str = "postgresql+psycopg://aicos:aicos_dev_password@127.0.0.1:5432/ai_company_os"
+    redis_url: str = "redis://127.0.0.1:6379/0"
+    health_check_timeout_seconds: float = 3.0
+
+    # --- Rahasia (tidak pernah dikirim ke frontend / log) ---
+    jwt_secret: SecretStr = SecretStr("")
+    encryption_key: SecretStr = SecretStr("")
+
+    # --- Autentikasi (Phase 2) ---
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    jwt_issuer: str = "ai-company-os"
+    access_token_expire_minutes: int = Field(default=15, ge=1, le=120)
+    refresh_token_expire_days: int = Field(default=7, ge=1, le=30)
+    login_max_failed_attempts: int = Field(default=5, ge=3, le=20)
+    login_lockout_minutes: int = Field(default=15, ge=1, le=1440)
+    auth_cookie_secure: bool = False
+    password_min_length: int = Field(default=12, ge=8, le=128)
+
+    # --- Provider (mock = tanpa biaya) ---
+    ai_provider: str = "mock"
+    ai_model: str = ""
+    ai_api_key: SecretStr = SecretStr("")
+    embedding_provider: str = "mock"
+    embedding_model: str = ""
+    search_provider: str = "mock"
+    tts_provider: str = "mock"
+    image_provider: str = "mock"
+    video_provider: str = "mock"
+
+    # --- Brain ---
+    brain_vault_path: str = "./brain"
+    brain_git_versioning: bool = True
+    brain_sync_watcher: bool = True
+    brain_context_max_tokens: int = 8000
+    brain_require_review_for_policy_notes: bool = True
+
+    # --- Media & storage ---
+    ffmpeg_path: str = ""
+    storage_provider: str = "local"
+    storage_path: str = "./storage"
+    storage_max_gb: float | None = None
+    storage_warning_free_gb: float = 20.0
+
+    # --- Policy & safety ---
+    autonomy_default_mode: Literal["supervised"] = "supervised"
+    require_manager_review_before_upload: bool = True
+    allow_unapproved_publish: bool = False
+    auto_upload_after_approval: bool = True
+    approval_expiry_days: int = Field(default=7, ge=1, le=30)
+    publishing_enabled: bool = False
+    kill_switch: bool = False
+
+    # --- AI Office ---
+    office_enabled: bool = True
+    office_realtime_transport: Literal["websocket", "sse"] = "websocket"
+    office_max_fps: int = Field(default=30, ge=5, le=60)
+    office_low_power_mode: bool = False
+    office_daily_standup: bool = False
+    office_meeting_max_rounds: int = Field(default=6, ge=1, le=20)
+
+    # --- Workers & target ---
+    max_concurrent_workers: int = Field(default=2, ge=1, le=8)
+    max_concurrent_render_jobs: int = Field(default=1, ge=1, le=4)
+    daily_video_target: int = Field(default=5, ge=0)
+
+    # --- Budget ---
+    daily_budget_limit: float | None = None
+    monthly_budget_limit: float | None = None
+
+    # --- Logging ---
+    log_level: str = "INFO"
+    log_dir: str = "./logs"
+
+    @field_validator("storage_max_gb", "daily_budget_limit", "monthly_budget_limit", mode="before")
+    @classmethod
+    def _empty_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        return value
+
+    @model_validator(mode="after")
+    def _enforce_locked_safety_rules(self) -> Settings:
+        # Aturan terkunci: review Manager wajib sebelum upload, tidak bisa dimatikan.
+        if not self.require_manager_review_before_upload:
+            raise UnsafeConfigurationError(
+                "REQUIRE_MANAGER_REVIEW_BEFORE_UPLOAD terkunci dan harus bernilai true. "
+                "Setiap upload wajib direview dan di-approve Manager."
+            )
+        if self.allow_unapproved_publish:
+            raise UnsafeConfigurationError(
+                "ALLOW_UNAPPROVED_PUBLISH terkunci dan harus bernilai false. "
+                "Publikasi tanpa approval Manager tidak diizinkan."
+            )
+        if self.app_env in {"development", "test"} and not self.jwt_secret.get_secret_value():
+            # Development tanpa JWT_SECRET: pakai rahasia acak sementara (sesi hilang saat restart).
+            self.jwt_secret = SecretStr(secrets.token_urlsafe(48))
+            self.jwt_secret_is_ephemeral = True
+        if self.app_env in {"staging", "production"}:
+            for name in ("jwt_secret", "encryption_key"):
+                value = getattr(self, name).get_secret_value()
+                if value.strip().lower() in INSECURE_SECRET_VALUES or len(value) < 32:
+                    raise UnsafeConfigurationError(
+                        f"{name.upper()} wajib diisi (minimal 32 karakter acak) pada APP_ENV={self.app_env}."
+                    )
+            if not self.auth_cookie_secure:
+                raise UnsafeConfigurationError(
+                    f"AUTH_COOKIE_SECURE wajib true pada APP_ENV={self.app_env} (HTTPS)."
+                )
+        return self
+
+    jwt_secret_is_ephemeral: bool = False
+
+    # --- Helper ---
+    def resolve_path(self, value: str) -> Path:
+        path = Path(value)
+        return path if path.is_absolute() else (PROJECT_ROOT / path).resolve()
+
+    @property
+    def brain_path(self) -> Path:
+        return self.resolve_path(self.brain_vault_path)
+
+    @property
+    def storage_root(self) -> Path:
+        return self.resolve_path(self.storage_path)
+
+    @property
+    def log_path(self) -> Path:
+        return self.resolve_path(self.log_dir)
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    def secret_values(self) -> list[str]:
+        """Nilai rahasia yang harus disensor dari log."""
+        values = [
+            self.jwt_secret.get_secret_value(),
+            self.encryption_key.get_secret_value(),
+            self.ai_api_key.get_secret_value(),
+        ]
+        return [v for v in values if len(v) >= 6]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

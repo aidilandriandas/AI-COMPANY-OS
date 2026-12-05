@@ -1,0 +1,130 @@
+# Windows Setup
+
+Panduan menjalankan AI Company OS di Windows 11 64-bit, RAM 16 GB. Untuk Linux lihat [LINUX_SETUP.md](LINUX_SETUP.md).
+
+## 1. Prasyarat
+
+| Software | Versi | Cara instal |
+|---|---|---|
+| Git | terbaru | https://git-scm.com/download/win |
+| Docker Desktop | terbaru (backend WSL2) | https://www.docker.com/products/docker-desktop/ |
+| uv (pengelola Python) | terbaru | `powershell -c "irm https://astral.sh/uv/install.ps1 \| iex"` |
+| Node.js | 22 LTS | https://nodejs.org |
+| Obsidian (opsional) | terbaru | https://obsidian.md — untuk membuka vault Brain |
+
+Catatan:
+- **Python 3.12** tidak perlu diinstal manual: `uv sync --python 3.12` mengunduhnya otomatis.
+- Docker Desktop membutuhkan WSL2. Jika diminta, jalankan `wsl --install` lalu restart.
+- Batasi RAM Docker agar PC tetap ringan: Docker Desktop → Settings → Resources (mis. 4 GB).
+  PostgreSQL dan Redis di `docker-compose.yml` sudah dibatasi masing-masing 1 GB dan 384 MB.
+- FFmpeg belum dibutuhkan di Phase 1 (dipakai mulai Phase 7).
+
+## 2. Setup sekali
+
+Buka PowerShell di folder repository:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\setup.ps1
+```
+
+Skrip ini: membuat `.env` dari `.env.example` dan mengisi `JWT_SECRET`/`ENCRYPTION_KEY` acak, menginstal
+dependency Python dan frontend, menjalankan PostgreSQL + Redis di Docker, menjalankan migrasi database, lalu
+menanyakan username, email, dan password **Human Manager** pertama (bila belum ada akun).
+
+Langkah manual yang setara:
+
+```powershell
+uv run --no-project --python 3.12 python scripts\tools\ensure_secrets.py
+```
+
+```powershell
+uv sync --python 3.12
+```
+
+```powershell
+cd apps\web; npm install; cd ..\..
+```
+
+```powershell
+docker compose up -d --wait
+```
+
+```powershell
+uv run alembic upgrade head
+```
+
+```powershell
+uv run python -m backend.app.cli setup-manager
+```
+
+Membuat akun Manager tambahan / manual:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\create-manager.ps1 -Username budi -Email budi@example.com
+```
+
+## 3. Menjalankan aplikasi
+
+Pastikan Docker Desktop menyala. Buka dua jendela PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\start-backend.ps1
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\start-frontend.ps1
+```
+
+- Dashboard: http://127.0.0.1:5173 — login dengan akun Manager.
+- API docs (Swagger): http://127.0.0.1:8000/api/docs
+- Health check publik: http://127.0.0.1:8000/api/v1/health/ready (detail lengkap ada di dashboard setelah login)
+
+Saat backend pertama kali berjalan, folder `brain\` (vault Brain) dan `storage\` dibuat otomatis.
+
+## 4. Membuka Brain di Obsidian
+
+1. Buka Obsidian → **Open folder as vault**.
+2. Pilih folder `brain` di dalam repository.
+3. Catatan pengantar ada di `00-company/README.md`.
+
+Folder `brain` tidak ikut di-commit ke repository kode.
+
+## 5. Menjalankan tes
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\run-tests.ps1
+```
+
+Tes E2E membutuhkan backend berjalan dan kredensial Manager:
+
+```powershell
+$env:AICOS_E2E_USER="budi"; $env:AICOS_E2E_PASSWORD="password-anda"
+```
+
+Sekali sebelum tes E2E pertama, instal browser Playwright:
+
+```powershell
+cd apps\web; npx playwright install chromium; cd ..\..
+```
+
+## 6. Menghentikan
+
+- Backend/frontend: `Ctrl+C` di jendelanya.
+- Database & Redis: `docker compose stop` (data tetap tersimpan di volume Docker).
+
+## 7. Masalah umum
+
+| Gejala | Penyebab & solusi |
+|---|---|
+| Dashboard: "Backend tidak dapat dihubungi" | Backend belum jalan. Jalankan `start-backend.ps1`. |
+| Database/Redis **MATI** | Docker Desktop belum menyala atau container berhenti: `docker compose up -d --wait`. |
+| Port 5432/6379 sudah dipakai | Ada PostgreSQL/Redis lain. Ubah `POSTGRES_PORT`/`REDIS_PORT` dan URL terkait di `.env`. |
+| Database **PERINGATAN: pgvector belum aktif** | Jalankan `uv run alembic upgrade head`. |
+| Skrip `.ps1` diblokir | Jalankan dengan `powershell -ExecutionPolicy Bypass -File ...` seperti contoh. |
+| Lupa password Manager | `uv run python -m backend.app.cli reset-password --username budi` |
+| Akun terkunci karena salah password | Tunggu 15 menit atau `uv run python -m backend.app.cli unlock --username budi` |
+| Login hilang setiap backend restart | `JWT_SECRET` kosong. Jalankan `uv run --no-project python scripts\tools\ensure_secrets.py`. |
+| Aplikasi menolak start: `REQUIRE_MANAGER_REVIEW_BEFORE_UPLOAD terkunci` | Nilai keamanan terkunci diubah di `.env`. Kembalikan ke `true` / `ALLOW_UNAPPROVED_PUBLISH=false`. |
+
+> Catatan: skrip PowerShell ditulis untuk Windows tetapi pengujian dilakukan di Linux
+> (perintah yang sama di dalamnya: `uv`, `npm`, `docker compose`, `alembic`). Laporkan bila ada langkah yang gagal di Windows.

@@ -1,0 +1,116 @@
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { api } from "../services/api";
+import { useAuthStore } from "../stores/authStore";
+import { NAV_ITEMS } from "./navigation";
+
+const TITLES: Record<string, { title: string; subtitle: string }> = {
+  "/": { title: "Executive Dashboard", subtitle: "Ringkasan status sistem perusahaan AI" },
+  "/users": { title: "Users & Access", subtitle: "Akun manusia, role, dan hak akses (RBAC)" },
+  "/audit": { title: "Audit Log", subtitle: "Catatan semua tindakan penting — tidak dapat diubah atau dihapus" },
+  "/account": { title: "Akun Saya", subtitle: "Password dan sesi login" },
+};
+
+export function AppLayout({ currentPhase }: { currentPhase: number }) {
+  const user = useAuthStore((s) => s.user);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const permissions = new Set(user?.permissions ?? []);
+  const heading = TITLES[location.pathname] ?? TITLES["/"];
+
+  const items = NAV_ITEMS.filter((item) => !item.permission || item.phase > currentPhase || permissions.has(item.permission));
+
+  async function onLogout() {
+    await api.logout();
+    navigate("/login", { replace: true });
+  }
+
+  return (
+    <div className="flex min-h-screen bg-slate-950 text-slate-100">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-800 bg-slate-900/60 md:flex">
+        <div className="px-5 py-5">
+          <div className="text-lg font-semibold tracking-tight">
+            AI Company <span className="text-indigo-400">OS</span>
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500">Manager Control Center</div>
+        </div>
+        <nav aria-label="Navigasi utama" className="flex-1 space-y-0.5 px-3 pb-6">
+          {items.map((item) => {
+            const available = item.phase <= currentPhase && item.path !== undefined;
+            const base = "flex items-center gap-3 rounded-lg px-3 py-2 text-sm";
+            const content = (
+              <>
+                <span aria-hidden className="w-4 text-center">
+                  {item.icon}
+                </span>
+                <span className="flex-1 truncate">{item.label}</span>
+                {!available && (
+                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-500">Phase {item.phase}</span>
+                )}
+              </>
+            );
+            if (available) {
+              return (
+                <NavLink
+                  key={item.key}
+                  to={item.path!}
+                  end
+                  data-testid={`nav-${item.key}`}
+                  className={({ isActive }) =>
+                    `${base} ${isActive ? "bg-indigo-500/15 text-indigo-200" : "text-slate-300 hover:bg-slate-800/60"}`
+                  }
+                >
+                  {content}
+                </NavLink>
+              );
+            }
+            return (
+              <div
+                key={item.key}
+                data-testid={`nav-${item.key}`}
+                aria-disabled
+                title={`Tersedia di Phase ${item.phase}`}
+                className={`${base} cursor-not-allowed text-slate-600`}
+              >
+                {content}
+              </div>
+            );
+          })}
+        </nav>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-6 py-4">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">{heading.title}</h1>
+            <p className="text-sm text-slate-400">{heading.subtitle}</p>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="rounded-full border border-slate-700 px-3 py-1 text-slate-300">Phase {currentPhase}</span>
+            {user && (
+              <>
+                <NavLink
+                  to="/account"
+                  data-testid="user-menu"
+                  className="rounded-full border border-slate-700 px-3 py-1 text-slate-200 hover:bg-slate-800"
+                  title="Akun Saya"
+                >
+                  {user.full_name || user.username} · <span className="text-indigo-300">{user.roles.join(", ")}</span>
+                </NavLink>
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="rounded-full border border-slate-700 px-3 py-1 text-slate-300 hover:bg-slate-800"
+                >
+                  Keluar
+                </button>
+              </>
+            )}
+          </div>
+        </header>
+        <main className="flex-1 px-6 py-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}

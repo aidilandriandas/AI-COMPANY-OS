@@ -1,0 +1,75 @@
+# Environment Configuration
+
+Konfigurasi dibaca backend dari `.env` di root repository (salin dari `.env.example`). Variabel environment
+sistem menimpa nilai di `.env`. Frontend **tidak** membaca `.env` ini; satu-satunya variabel frontend yang
+dikenal adalah `VITE_API_BASE_URL` (opsional, bukan rahasia).
+
+## Aturan
+
+- Jangan commit `.env` (sudah di `.gitignore`).
+- Jangan menaruh rahasia di variabel `VITE_*` — semuanya ikut ke bundle browser. Tes otomatis memeriksanya.
+- Rahasia (`JWT_SECRET`, `ENCRYPTION_KEY`, `AI_API_KEY`) disimpan sebagai `SecretStr`, tidak tampil di
+  `repr`, respons API, maupun log.
+
+## Nilai terkunci
+
+| Variabel | Wajib | Jika dilanggar |
+|---|---|---|
+| `REQUIRE_MANAGER_REVIEW_BEFORE_UPLOAD` | `true` | Aplikasi menolak start |
+| `ALLOW_UNAPPROVED_PUBLISH` | `false` | Aplikasi menolak start |
+| `AUTONOMY_DEFAULT_MODE` | `supervised` | Validasi gagal |
+| `JWT_SECRET`, `ENCRYPTION_KEY` (staging/production) | ≥ 32 karakter acak | Aplikasi menolak start |
+| `AUTH_COOKIE_SECURE` (staging/production) | `true` | Aplikasi menolak start |
+
+Rahasia acak dibuat otomatis oleh skrip setup. Untuk membuatnya manual (Windows & Linux):
+
+```bash
+uv run --no-project python scripts/tools/ensure_secrets.py
+```
+
+Skrip hanya mengisi `JWT_SECRET`/`ENCRYPTION_KEY` yang kosong dan tidak pernah mencetak nilainya. Jika `JWT_SECRET`
+kosong di development, backend memakai rahasia sementara (dengan peringatan di log) sehingga sesi hilang saat restart.
+
+## Daftar variabel
+
+| Kelompok | Variabel | Default | Keterangan |
+|---|---|---|---|
+| App | `APP_ENV` | `development` | `development`, `test`, `staging`, `production` |
+| | `APP_TIMEZONE` / `APP_LANGUAGE` | `Asia/Makassar` / `id` | |
+| | `API_HOST` / `API_PORT` | `127.0.0.1` / `8000` | |
+| | `CORS_ORIGINS` | dev server + Tauri | Dipisah koma |
+| Infra | `DATABASE_URL` | PostgreSQL lokal Docker | Driver `postgresql+psycopg://` |
+| | `REDIS_URL` | `redis://127.0.0.1:6379/0` | |
+| | `POSTGRES_*`, `REDIS_PORT` | lihat `.env.example` | Dipakai `docker-compose.yml` |
+| | `HEALTH_CHECK_TIMEOUT_SECONDS` | `3` | |
+| Auth | `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | 1–120 |
+| | `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | 1–30 |
+| | `LOGIN_MAX_FAILED_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` | |
+| | `PASSWORD_MIN_LENGTH` | `12` | 8–128 |
+| | `AUTH_COOKIE_SECURE` | `false` | `true` wajib untuk HTTPS (staging/production) |
+| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `TTS_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | Phase 1 hanya `mock` |
+| | `AI_MODEL`, `AI_API_KEY`, `EMBEDDING_MODEL` | kosong | |
+| Brain | `BRAIN_VAULT_PATH` | `./brain` | Relatif terhadap root repository |
+| | `BRAIN_GIT_VERSIONING`, `BRAIN_SYNC_WATCHER`, `BRAIN_CONTEXT_MAX_TOKENS`, `BRAIN_REQUIRE_REVIEW_FOR_POLICY_NOTES` | | Dipakai mulai Phase 3 |
+| Storage | `STORAGE_PATH` | `./storage` | |
+| | `STORAGE_MAX_GB` | kosong | Kuota storage aplikasi; kosong = tanpa kuota |
+| | `STORAGE_WARNING_FREE_GB` | `20` | Peringatan bila ruang disk kosong di bawah nilai ini |
+| | `FFMPEG_PATH`, `STORAGE_PROVIDER` | | FFmpeg mulai Phase 7 |
+| Policy | `AUTO_UPLOAD_AFTER_APPROVAL` | `true` | Upload otomatis setelah approval |
+| | `APPROVAL_EXPIRY_DAYS` | `7` | 1–30 |
+| | `PUBLISHING_ENABLED` | `false` | |
+| | `KILL_SWITCH` | `false` | |
+| AI Office | `OFFICE_*` | lihat `.env.example` | Dipakai mulai Phase 5 |
+| Workers | `MAX_CONCURRENT_WORKERS` / `MAX_CONCURRENT_RENDER_JOBS` | `2` / `1` | |
+| | `DAILY_VIDEO_TARGET` | `5` | |
+| Budget | `DAILY_BUDGET_LIMIT`, `MONTHLY_BUDGET_LIMIT` | kosong | Dipakai mulai Phase 10 |
+| Logging | `LOG_LEVEL` / `LOG_DIR` | `INFO` / `./logs` | |
+
+## Variabel khusus skrip & tes
+
+| Variabel | Dipakai oleh |
+|---|---|
+| `AICOS_PASSWORD` | CLI `create-manager` / `reset-password` non-interaktif |
+| `AICOS_E2E_USER`, `AICOS_E2E_PASSWORD` | Tes E2E Playwright |
+| `PW_CHROMIUM_PATH` | Opsional: path Chromium untuk Playwright |
+| `AICOS_BACKEND_URL` | Opsional: target proxy Vite (default `http://127.0.0.1:8000`) |

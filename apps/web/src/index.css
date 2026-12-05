@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+html {
+  font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}

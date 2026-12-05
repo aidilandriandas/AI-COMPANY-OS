@@ -1,0 +1,88 @@
+import { useEffect, type ReactNode } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { AppLayout } from "./layouts/AppLayout";
+import { AccountPage } from "./pages/AccountPage";
+import { AuditLogPage } from "./pages/AuditLogPage";
+import { DashboardRoute } from "./pages/DashboardRoute";
+import { LoginPage } from "./pages/LoginPage";
+import { UsersPage } from "./pages/UsersPage";
+import { refreshSession } from "./services/api";
+import { useAuthStore } from "./stores/authStore";
+
+export const CURRENT_PHASE = 2;
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  const status = useAuthStore((s) => s.status);
+  const location = useLocation();
+  if (status === "checking") {
+    return <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-400">Memeriksa sesi…</div>;
+  }
+  if (status === "anonymous") return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  return <>{children}</>;
+}
+
+function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
+  const allowed = useAuthStore((s) => s.can(permission));
+  if (!allowed) {
+    return (
+      <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
+        Anda tidak memiliki izin untuk membuka halaman ini.
+      </div>
+    );
+  }
+  return <>{children}</>;
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        element={
+          <RequireAuth>
+            <AppLayout currentPhase={CURRENT_PHASE} />
+          </RequireAuth>
+        }
+      >
+        <Route
+          index
+          element={
+            <RequirePermission permission="dashboard:read">
+              <DashboardRoute />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="users"
+          element={
+            <RequirePermission permission="users:read">
+              <UsersPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="audit"
+          element={
+            <RequirePermission permission="audit:read">
+              <AuditLogPage />
+            </RequirePermission>
+          }
+        />
+        <Route path="account" element={<AccountPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}
+
+export default function App() {
+  useEffect(() => {
+    // Pulihkan sesi dari cookie refresh (httpOnly) saat aplikasi dibuka.
+    if (useAuthStore.getState().status === "checking") void refreshSession();
+  }, []);
+  return (
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}

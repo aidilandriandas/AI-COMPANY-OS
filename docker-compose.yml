@@ -1,0 +1,51 @@
+# Infrastruktur lokal (MODE A): PostgreSQL 16 + pgvector dan Redis 7.
+# Port hanya di-bind ke 127.0.0.1 agar tidak terekspos ke jaringan/internet.
+name: ai-company-os
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: aicos-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ai_company_os}
+      POSTGRES_USER: ${POSTGRES_USER:-aicos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aicos_dev_password}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=50"]
+
+  redis:
+    image: redis:7-alpine
+    container_name: aicos-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 384m
+
+volumes:
+  postgres_data:
+  redis_data:

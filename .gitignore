@@ -1,0 +1,45 @@
+# Rahasia
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / frontend
+node_modules/
+apps/web/dist/
+apps/web/test-results/
+apps/web/playwright-report/
+*.tsbuildinfo
+
+# Tauri
+apps/desktop/src-tauri/target/
+
+# Hasil produksi & file sementara (jangan pernah di-commit)
+storage/**
+!storage/
+!storage/*/
+!storage/*/.gitkeep
+
+# Brain vault punya repository Git sendiri dan berisi memori perusahaan
+brain/
+
+# Log
+logs/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Paket unduhan
+*.zip

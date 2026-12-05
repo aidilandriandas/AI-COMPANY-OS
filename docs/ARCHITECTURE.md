@@ -1,0 +1,74 @@
+# Architecture
+
+## Gambaran besar
+
+```
+┌──────────────────────────┐      ┌─────────────────────────────────────────────┐
+│ Web Dashboard (React)    │      │ Backend (FastAPI, Python 3.12)              │
+│ Desktop (Tauri, Phase 10)│─────▶│  /api/v1/health, /dashboard/summary, ...    │
+│ apps/web                 │ HTTP │  core/config  (aturan keamanan terkunci)    │
+└──────────────────────────┘      │  core/logging (JSON + sensor rahasia)       │
+                                  │  services/health (cek paralel + timeout)    │
+                                  └───────┬───────────┬───────────┬─────────────┘
+                                          │           │           │
+                                PostgreSQL 16     Redis 7     Filesystem
+                                + pgvector        (queue,     storage/ + brain/
+                                (Docker)          cache)      (vault Obsidian)
+```
+
+Lapisan target lengkap (Company Core + Missions, Brain, Policy Engine, AI Office) dijelaskan di
+[MASTER_PROMPT.md](MASTER_PROMPT.md) Bagian 4. Dokumen ini mencatat apa yang **sudah** dibangun dan
+keputusan arsitekturnya.
+
+## Yang dibangun di Phase 1
+
+| Komponen | Lokasi | Keterangan |
+|---|---|---|
+| Konfigurasi | `backend/app/core/config.py` | pydantic-settings, dibaca dari `.env`. Aturan review Manager & larangan publish tanpa approval **terkunci**: nilai tidak aman → aplikasi menolak start. Production wajib JWT_SECRET/ENCRYPTION_KEY kuat. |
+| Logging | `backend/app/core/logging.py` | JSON per baris ke stdout + `logs/app.log` (rotasi 5 MB × 5). Rahasia yang dikenal dan pola token/password/URL kredensial disensor. Setiap request punya `X-Request-ID`. |
+| Health check | `backend/app/services/health.py` | Backend, PostgreSQL (+pgvector), Redis, AI provider, storage, Brain. Dicek paralel di thread dengan timeout, sehingga satu komponen mati tidak membuat endpoint menggantung. |
+| Dashboard summary | `backend/app/services/dashboard.py` | Metrik yang fiturnya belum dibangun dikembalikan `null` + fase, bukan angka palsu. Status keamanan (review terkunci, publishing, kill switch). |
+| Brain vault | `brain_engine/vault/structure.py` | Membuat struktur folder vault + `00-company/README.md` secara idempoten (tidak pernah menimpa). Inspeksi tanpa memuat isi file ke RAM. |
+| Provider status | `integrations/llm/registry.py` | Hanya `mock` yang didukung. Provider lain ditampilkan `NOT_IMPLEMENTED`, tidak pernah seolah terhubung. |
+| Migrasi | `backend/migrations` | Alembic; revisi `0001_enable_pgvector`. |
+| Frontend | `apps/web` | React 19 + Vite + Tailwind 4 + Zustand. Data dari backend lewat proxy Vite `/api`. Auto-refresh 15 detik, berhenti saat tab tersembunyi. Menu fase berikutnya ditampilkan nonaktif dengan label fase (bukan tombol palsu). |
+| Infrastruktur | `docker-compose.yml` | `pgvector/pgvector:pg16` dan `redis:7-alpine`, port di-bind ke `127.0.0.1`, batas memori, healthcheck. |
+
+## Yang dibangun di Phase 2
+
+| Komponen | Lokasi | Keterangan |
+|---|---|---|
+| Model | `backend/app/models/` | `identity.py` (User, Role, Permission, UserSession), `audit.py` (ActivityLog), `base.py` (UUID + timestamp, konvensi nama constraint) |
+| Migrasi | `backend/migrations/versions/0002_identity_audit.py` | Tabel, trigger append-only, seed RBAC (snapshot) |
+| Katalog RBAC | `backend/app/security/permissions.py` | 14 permission, 3 role; assert bahwa permission khusus Manager tidak bocor ke role lain |
+| Password & token | `backend/app/security/passwords.py`, `tokens.py` | Argon2id; JWT HS256; refresh token opaque + SHA-256 |
+| Dependency | `backend/app/security/deps.py` | `get_current_user` (token + sesi di DB), `require_permission(...)` (403 + audit) |
+| Service | `backend/app/services/auth.py`, `users.py`, `audit.py` | Login/lockout, rotasi & deteksi reuse refresh, kelola user, audit di transaksi terpisah |
+| API | `backend/app/api/auth_routes.py`, `admin_routes.py` | `/auth/*`, `/users`, `/roles`, `/audit-logs` |
+| CLI | `backend/app/cli.py` | Administrasi akun dari terminal |
+| Frontend | `apps/web/src/` | React Router; `stores/authStore.ts` (token di memori); `services/api.ts` (Bearer, refresh otomatis saat 401, satu refresh untuk banyak request); halaman Login, Users, Audit, Account |
+| Linux | `scripts/linux/`, `Makefile` | Setup, dev (semua proses sekaligus), tes |
+
+## Keputusan arsitektur (ADR singkat)
+
+1. **Backend dijalankan dari root repository** (`uvicorn backend.app.main:app`) agar paket `backend`,
+   `brain_engine`, `integrations`, `ai_engine` dapat saling impor tanpa instalasi paket terpisah.
+2. **uv sebagai pengelola Python**: mengunduh Python 3.12 otomatis di Windows dan membuat lockfile
+   (`uv.lock`) agar dependency sama persis di semua mesin.
+3. **SQLAlchemy sinkron + psycopg 3** untuk Phase 1. Pemeriksaan dijalankan di thread (`asyncio.to_thread`).
+   Tetap sinkron di Phase 2 (beban rendah, satu Manager); async dipertimbangkan bila profiling menunjukkan kebutuhan.
+4. **Image `pgvector/pgvector:pg16`** dipilih agar ekstensi pgvector tersedia tanpa kompilasi di Windows.
+5. **React Router** ditambahkan di Phase 2 (sebelumnya tanpa router karena hanya ada satu halaman).
+6. **Celery & LangGraph belum dipasang**: baru dibutuhkan di Phase 5–6. Redis sudah tersedia dan diuji.
+7. **Tailwind 4** (plugin `@tailwindcss/vite`), tanpa file konfigurasi terpisah.
+8. **Diverifikasi di Linux (Ubuntu 24.04)**; skrip Windows (`scripts/windows/*.ps1`) memanggil perintah yang sama.
+9. **Access token di memori + refresh token di cookie httpOnly**: token yang bisa dibaca JavaScript berumur
+   pendek; token berumur panjang tidak terjangkau JavaScript. Path cookie dibatasi `/api/v1/auth`.
+10. **Sesi divalidasi di database setiap request** (bukan JWT murni stateless): biaya satu query kecil, tetapi
+    logout, ganti password, dan menonaktifkan user berlaku seketika.
+11. **Audit di transaksi terpisah**: event kegagalan (login gagal, 403) tetap tersimpan walaupun transaksi
+    request di-rollback.
+12. **Tidak ada akun default / password default**: akun Manager pertama dibuat lewat CLI/skrip setup.
+13. **Tes memakai database terpisah** (`<nama>_test`) yang dibuat ulang per sesi pytest.
+14. **Linux didukung setara Windows**: skrip `bash` + `Makefile`, helper lintas platform di `scripts/tools/`
+    (Python standard library) agar logika setup tidak diduplikasi.

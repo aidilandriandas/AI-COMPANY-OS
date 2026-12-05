@@ -1,0 +1,168 @@
+# Linux Setup
+
+Panduan menjalankan AI Company OS di Linux desktop/laptop (Ubuntu 22.04+/Debian 12+, Fedora 39+, Arch, atau
+distribusi lain dengan systemd). Diuji di **Ubuntu 24.04**.
+
+## 1. Prasyarat
+
+| Software | Versi | Keterangan |
+|---|---|---|
+| Git, make, curl | apa saja | biasanya sudah terpasang |
+| Docker Engine + plugin Compose | terbaru | untuk PostgreSQL + Redis |
+| uv | terbaru | pengelola Python; mengunduh Python 3.12 otomatis |
+| Node.js | 22 LTS (minimal 20) | untuk dashboard |
+| Obsidian (opsional) | terbaru | membuka vault Brain (AppImage / Flatpak / .deb) |
+
+### Ubuntu / Debian
+
+```bash
+sudo apt update && sudo apt install -y git make curl ca-certificates
+```
+
+Docker Engine (repository resmi Docker):
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+```
+
+Izinkan user Anda memakai Docker tanpa `sudo` (lalu **logout & login ulang**):
+
+```bash
+sudo usermod -aG docker $USER
+```
+
+Node.js 22 (NodeSource):
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
+```
+
+### Fedora
+
+```bash
+sudo dnf install -y git make curl nodejs22 docker-ce docker-ce-cli containerd.io docker-compose-plugin
+```
+
+(Tambahkan repository Docker untuk Fedora terlebih dahulu sesuai https://docs.docker.com/engine/install/fedora/.)
+
+```bash
+sudo systemctl enable --now docker && sudo usermod -aG docker $USER
+```
+
+### Arch
+
+```bash
+sudo pacman -S --needed git make curl nodejs npm docker docker-compose
+```
+
+```bash
+sudo systemctl enable --now docker && sudo usermod -aG docker $USER
+```
+
+### uv (semua distro)
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Buka terminal baru setelah instalasi agar `uv` ada di `PATH`. Cek semuanya:
+
+```bash
+docker compose version && uv --version && node -v
+```
+
+## 2. Setup sekali
+
+Dari folder repository:
+
+```bash
+make setup
+```
+
+(`make setup` = `scripts/linux/setup.sh`.) Skrip ini:
+
+1. Memeriksa prasyarat dan akses Docker.
+2. Membuat `.env` dari `.env.example` dan mengisi `JWT_SECRET` / `ENCRYPTION_KEY` acak (file diberi izin `600`).
+3. Menginstal dependency Python (`uv sync`) dan frontend (`npm ci`).
+4. Menjalankan PostgreSQL + pgvector dan Redis di Docker (hanya di `127.0.0.1`).
+5. Menjalankan migrasi database.
+6. Bila belum ada akun, menanyakan username, email, dan password **Human Manager** pertama.
+
+Membuat akun Manager secara manual:
+
+```bash
+scripts/linux/create-manager.sh --username budi --email budi@example.com --full-name "Budi"
+```
+
+## 3. Menjalankan aplikasi
+
+Semua sekaligus (infrastruktur + backend + frontend, `Ctrl+C` untuk berhenti):
+
+```bash
+make dev
+```
+
+Atau terpisah di dua terminal:
+
+```bash
+make backend
+```
+
+```bash
+make frontend
+```
+
+- Dashboard: http://127.0.0.1:5173 — login dengan akun Manager.
+- API docs: http://127.0.0.1:8000/api/docs
+
+Daftar semua perintah:
+
+```bash
+make help
+```
+
+## 4. Membuka Brain di Obsidian
+
+Obsidian → **Open folder as vault** → pilih folder `brain` di dalam repository.
+
+## 5. Tes
+
+```bash
+make test-backend
+```
+
+```bash
+make test-frontend
+```
+
+Semua tes termasuk E2E (backend harus berjalan; browser Playwright diinstal sekali dengan `cd apps/web && npx playwright install --with-deps chromium`):
+
+```bash
+AICOS_E2E_USER=budi AICOS_E2E_PASSWORD='password-anda' make test
+```
+
+## 6. Menghentikan
+
+```bash
+make stop
+```
+
+Data database tetap tersimpan di volume Docker `ai-company-os_postgres_data`.
+
+## 7. Masalah umum
+
+| Gejala | Solusi |
+|---|---|
+| `permission denied ... docker.sock` | User belum di grup `docker`: `sudo usermod -aG docker $USER`, lalu logout/login (atau `newgrp docker`). |
+| `Cannot connect to the Docker daemon` | `sudo systemctl start docker` |
+| Port 5432/6379 sudah dipakai (PostgreSQL/Redis bawaan distro) | Hentikan service itu (`sudo systemctl stop postgresql redis-server`) atau ubah `POSTGRES_PORT`/`REDIS_PORT` serta URL terkait di `.env`. |
+| `uv: command not found` setelah instal | Buka terminal baru atau jalankan `source ~/.local/bin/env`. |
+| Lupa password Manager | `uv run python -m backend.app.cli reset-password --username budi` |
+| Akun terkunci karena salah password | Tunggu 15 menit atau `uv run python -m backend.app.cli unlock --username budi` |
+| Login hilang setelah backend restart | `JWT_SECRET` kosong di `.env`. Jalankan `python3 scripts/tools/ensure_secrets.py`. |
+| Playwright gagal: library browser tidak ada | `cd apps/web && npx playwright install --with-deps chromium` |
+
+## 8. Aplikasi desktop Linux
+
+Aplikasi desktop (Tauri 2) dijadwalkan di Phase 10 dan akan menghasilkan paket **.deb** dan **AppImage** untuk Linux,
+selain installer Windows. Sampai itu, gunakan dashboard web di browser.
