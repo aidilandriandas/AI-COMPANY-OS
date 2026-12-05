@@ -121,3 +121,196 @@ export interface AuditLogPage {
   limit: number;
   offset: number;
 }
+
+// ---------------------------------------------------------------- Brain (Phase 3)
+
+export interface BrainTreeFolder {
+  kind: "folder";
+  name: string;
+  path: string;
+  children: BrainTreeNode[];
+}
+
+export interface BrainTreeNote {
+  kind: "note";
+  name: string;
+  path: string;
+  title: string;
+  indexed: boolean;
+  note_type: string;
+  mission: string | null;
+  agent: string | null;
+  tags: string[];
+  locked: boolean;
+  pinned: boolean;
+  trust: string;
+  has_secrets: boolean;
+}
+
+export type BrainTreeNode = BrainTreeFolder | BrainTreeNote;
+
+export interface BrainLink {
+  target: string;
+  path: string | null;
+  heading: string | null;
+  alias: string | null;
+  origin: string;
+  resolved: boolean;
+}
+
+export interface SecretFinding {
+  kind: string;
+  line: number;
+}
+
+export interface BrainNote {
+  path: string;
+  content: string;
+  content_hash: string;
+  frontmatter: Record<string, unknown>;
+  frontmatter_error: string | null;
+  body: string;
+  title: string;
+  note_type: string;
+  trust: string;
+  locked: boolean;
+  pinned: boolean;
+  size_bytes: number;
+  modified_at: string | null;
+  secret_findings: SecretFinding[];
+  outgoing_links: BrainLink[];
+  backlinks: { path: string; title: string }[];
+  obsidian_uri: string;
+  can_edit: boolean;
+}
+
+export interface BrainPreview {
+  path: string;
+  exists: boolean;
+  content: string;
+  content_hash: string;
+  diff: string;
+  lines_added: number;
+  lines_removed: number;
+  secret_findings: SecretFinding[];
+  errors: string[];
+  warnings: string[];
+}
+
+export interface BrainWriteResult {
+  path: string;
+  content_hash: string;
+  commit: string | null;
+  created: boolean;
+  lines_added: number;
+  lines_removed: number;
+}
+
+export interface BrainCommit {
+  commit: string;
+  short: string;
+  author: string;
+  date: string;
+  message: string;
+}
+
+export interface BrainVersion {
+  path: string;
+  commit: string;
+  content: string;
+  diff: string;
+}
+
+export interface BrainSearchHit {
+  path: string;
+  title: string;
+  note_type: string;
+  mission: string | null;
+  trust: string;
+  score: number;
+  snippet: string;
+  match: string;
+}
+
+export type BrainSearchMode = "hybrid" | "keyword" | "semantic";
+
+export interface BrainSearchResult {
+  query: string;
+  mode: BrainSearchMode;
+  embedding_model: string | null;
+  embedding_is_mock: boolean;
+  results: BrainSearchHit[];
+}
+
+export interface BrainFacets {
+  types: string[];
+  missions: string[];
+  agents: string[];
+  tags: string[];
+}
+
+export interface BrainSyncResult {
+  added: number;
+  updated: number;
+  removed: number;
+  skipped: number;
+  secret_flagged: number;
+  embeddings_updated: number;
+  commit: string | null;
+  finished_at: string | null;
+  error: string | null;
+}
+
+export interface BrainHealth {
+  vault: { path: string; exists: boolean; writable: boolean; file_count: number; size_bytes: number; missing_folders: string[] };
+  index: {
+    notes: number;
+    by_type: Record<string, number>;
+    not_indexed: number;
+    unresolved_links: number;
+    frontmatter_errors: string[];
+    secret_flagged: string[];
+    duplicates: string[][];
+    stale: string[];
+  };
+  embeddings: {
+    provider: string;
+    model: string | null;
+    available: boolean;
+    is_mock: boolean;
+    embedded_notes: number;
+    embeddable_notes: number;
+    pending: number;
+    models: Record<string, number>;
+  };
+  versioning: {
+    enabled: boolean;
+    git_available: boolean;
+    initialized: boolean;
+    last_commit: BrainCommit | null;
+    uncommitted_changes: number;
+  };
+  sync: { watcher_enabled: boolean; interval_seconds: number; last: BrainSyncResult | null };
+}
+
+export interface BrainContextRequest {
+  agent?: string;
+  mission?: string;
+  task_path?: string;
+  query?: string;
+  max_tokens?: number;
+}
+
+export interface BrainContext {
+  content: string;
+  token_budget: number;
+  token_estimate: number;
+  token_estimate_note: string;
+  sections: {
+    key: string;
+    title: string;
+    tokens: number;
+    items: { path: string; title: string; trust: string; tokens: number; truncated: boolean; reason: string }[];
+  }[];
+  omitted: { path: string; reason: string }[];
+}

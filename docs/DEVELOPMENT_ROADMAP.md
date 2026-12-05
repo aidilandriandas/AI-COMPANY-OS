@@ -5,8 +5,8 @@ Setiap fase baru dimulai **setelah disetujui Manager**. Rincian setiap fase: [MA
 | Fase | Isi | Status |
 |---|---|---|
 | 1 | Project Foundation: monorepo, FastAPI, React, PostgreSQL+pgvector, Redis, Docker Compose, env, logging, health check, vault Brain kosong, dashboard awal, tes, dokumentasi | ✅ Selesai |
-| 2 | Database & Authentication: model, migrasi, login Manager, JWT/session, RBAC, audit log + dukungan Linux | ✅ Selesai (menunggu persetujuan) |
-| 3 | Brain Core: baca/tulis vault, frontmatter, wikilink, indeks full-text + embedding (mock), Git versioning, secret scanner, Context Builder, Brain Explorer v1 | ⏳ |
+| 2 | Database & Authentication: model, migrasi, login Manager, JWT/session, RBAC, audit log + dukungan Linux | ✅ Selesai |
+| 3 | Brain Core: baca/tulis vault, frontmatter, wikilink, indeks full-text + embedding (mock), Git versioning, secret scanner, Context Builder, Brain Explorer v1 | ✅ Selesai (menunggu persetujuan) |
 | 4 | Manager Dashboard & Mission Core: navigasi, Mission Switcher, Mission Center, Settings, Policy Engine dasar, Kill Switch | ⏳ |
 | 5 | AI Employee & Template System, Mission Builder, AI Office v1 | ⏳ |
 | 6 | AI Orchestration (LangGraph, checkpoint, handoff, queue, retry), event real-time, AI Office v2 | ⏳ |
@@ -36,3 +36,17 @@ Setiap fase baru dimulai **setelah disetujui Manager**. Rincian setiap fase: [MA
 
 Catatan cakupan: Phase 2 hanya membuat tabel identity & audit. Tabel domain lain (misi, AI Employee, Brain, dll.)
 dibuat pada fase yang membangun fiturnya, agar skema tidak dibuat sebelum kebutuhannya jelas.
+
+## Hasil Phase 3
+
+- Vault: baca/tulis aman (validasi path, frontmatter dinormalisasi, tulis atomik), wikilink & backlink gaya Obsidian.
+- Indeks PostgreSQL: metadata, tautan, full-text (`tsvector`), embedding pgvector (provider `mock`, label jelas).
+- Pencarian keyword / semantik / gabungan dengan skor dan sorotan.
+- Versi Git vault (repository terpisah): riwayat, diff, restore; sinkronisasi dua arah dengan Obsidian + penanganan konflik.
+- Secret scanner, aturan memori untuk agent (aturan/policy/playbook/locked → usulan `_inbox`), `trust: unverified`, audit dengan diff.
+- Context Builder model-agnostic dengan token budget + `context_snapshots`.
+- Re-index otomatis saat model/dimensi embedding berganti.
+- Brain Explorer v1: pohon file + filter, viewer, editor dengan diff wajib, riwayat & restore, pencarian, Brain Health, pratinjau Context Builder, Open in Obsidian.
+- Tes: 128 tes backend, 21 tes frontend, 3 tes E2E.
+
+Ditunda ke Phase 10 sesuai roadmap: Graph View, Ask the Brain, Agent Mind View, Memory Inbox UI, Timeline, Pin/Lock/Archive dari UI, Export ZIP, Brain Keeper.

@@ -33,9 +33,9 @@ def test_liveness_is_public(client: TestClient) -> None:
     assert response.headers["X-Request-ID"]
 
 
-def test_system_info_is_public_and_phase_2(client: TestClient) -> None:
+def test_system_info_is_public_and_current_phase(client: TestClient) -> None:
     body = client.get("/api/v1/system/info").json()
-    assert body["phase"] == 2
+    assert body["phase"] == 3
 
 
 def test_ready_is_public_but_has_no_details(client: TestClient, healthy_infra: None) -> None:
@@ -98,7 +98,7 @@ def test_health_reports_all_components(
     assert set(body["components"]) == {"backend", "database", "redis", "ai_provider", "storage", "brain"}
     assert body["components"]["ai_provider"]["status"] == "mock"
     assert body["components"]["brain"]["status"] == "ok"
-    assert body["phase"] == 2
+    assert body["phase"] == 3
 
 
 def test_slow_check_times_out_instead_of_hanging(

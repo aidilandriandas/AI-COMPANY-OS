@@ -5,6 +5,7 @@ source "$(dirname "$0")/_common.sh"
 require_cmd uv "Instal: curl -LsSf https://astral.sh/uv/install.sh | sh"
 require_cmd node "Instal Node.js 22 LTS."
 require_cmd npm "Instal Node.js 22 LTS (npm ikut terpasang)."
+require_cmd git "Instal git (dipakai untuk riwayat versi Brain): sudo apt install git"
 require_docker
 
 node_major="$(node -p 'process.versions.node.split(".")[0]')"

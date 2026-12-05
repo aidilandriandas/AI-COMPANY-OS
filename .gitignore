@@ -29,10 +29,10 @@ storage/**
 !storage/*/.gitkeep
 
 # Brain vault punya repository Git sendiri dan berisi memori perusahaan
-brain/
+/brain/
 
 # Log
-logs/
+/logs/
 *.log
 
 # OS / editor

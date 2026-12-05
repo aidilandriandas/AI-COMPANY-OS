@@ -85,6 +85,8 @@ def db_ready(
     _clear_caches()
     engine = create_engine(test_database_url)
     with engine.begin() as conn:
+        conn.execute(text("DELETE FROM context_snapshots"))
+        conn.execute(text("DELETE FROM memory_notes"))
         conn.execute(text("DELETE FROM sessions"))
         conn.execute(text("DELETE FROM user_roles"))
         conn.execute(text("DELETE FROM users"))

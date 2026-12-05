@@ -49,6 +49,23 @@ keputusan arsitekturnya.
 | Frontend | `apps/web/src/` | React Router; `stores/authStore.ts` (token di memori); `services/api.ts` (Bearer, refresh otomatis saat 401, satu refresh untuk banyak request); halaman Login, Users, Audit, Account |
 | Linux | `scripts/linux/`, `Makefile` | Setup, dev (semua proses sekaligus), tes |
 
+## Yang dibangun di Phase 3
+
+Rincian: [BRAIN_DESIGN.md](BRAIN_DESIGN.md).
+
+| Komponen | Lokasi |
+|---|---|
+| Vault (path, frontmatter, wikilink) | `brain_engine/vault/` |
+| Secret scanner | `brain_engine/security/secret_scanner.py` |
+| Versi Git vault | `brain_engine/versioning/git_vault.py` |
+| Chunking & perkiraan token | `brain_engine/indexer/chunking.py` |
+| Provider embedding (mock) | `integrations/embeddings/provider.py` |
+| Indeks, pencarian, layanan, Context Builder | `backend/app/services/brain/` |
+| Model & migrasi | `backend/app/models/brain.py`, `0003_brain_index` |
+| API | `backend/app/api/brain_routes.py` |
+| Sinkronisasi berkala | `backend/app/main.py` (`_brain_sync_loop`, tidak berjalan di `APP_ENV=test`) |
+| UI | `apps/web/src/pages/BrainPage.tsx`, `apps/web/src/components/brain/` |
+
 ## Keputusan arsitektur (ADR singkat)
 
 1. **Backend dijalankan dari root repository** (`uvicorn backend.app.main:app`) agar paket `backend`,
@@ -72,3 +89,18 @@ keputusan arsitekturnya.
 13. **Tes memakai database terpisah** (`<nama>_test`) yang dibuat ulang per sesi pytest.
 14. **Linux didukung setara Windows**: skrip `bash` + `Makefile`, helper lintas platform di `scripts/tools/`
     (Python standard library) agar logika setup tidak diduplikasi.
+15. **Vault Markdown sebagai sumber kebenaran, PostgreSQL sebagai indeks**: indeks dapat dibangun ulang; Manager
+    tetap bisa membaca/mengedit memori tanpa aplikasi (Obsidian).
+16. **Git CLI untuk versi vault** (bukan library Git murni Python): Git sudah dibutuhkan untuk mengunduh kode, ada
+    di Windows & Linux, dan riwayatnya dapat dibuka dengan alat Git apa pun. Bila tidak ada, versi nonaktif dan
+    dilaporkan di Brain Health.
+17. **Sinkronisasi berkala, bukan file watcher OS**: perilaku identik di Windows/Linux, tanpa dependency tambahan,
+    cukup cepat (cek ukuran + waktu ubah dulu, hash hanya untuk file yang berubah).
+18. **Kunci tulis tunggal per proses** untuk file + Git + indeks agar selalu konsisten. Konsekuensi: backend
+    dijalankan satu worker; multi-worker memerlukan kunci terdistribusi (Redis) — dicatat untuk Phase 10.
+19. **Ruang vector = nama model + dimensi**: vector yang beda model/dimensi tidak pernah dibandingkan, dan
+    di-re-index bertahap.
+20. **Embedding mock berbasis feature hashing** agar pencarian semantik dapat diuji end-to-end tanpa biaya;
+    selalu berlabel MOCK.
+21. **`react-markdown` + `remark-gfm`** untuk merender catatan: tidak merender HTML mentah secara default
+    (aman terhadap XSS dari isi catatan).

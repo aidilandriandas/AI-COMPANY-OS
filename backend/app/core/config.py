@@ -16,8 +16,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-APP_VERSION = "0.2.0"
-CURRENT_PHASE = 2
+APP_VERSION = "0.3.0"
+CURRENT_PHASE = 3
 
 INSECURE_SECRET_VALUES = {"", "change-me", "changeme", "secret", "dev-secret"}
 
@@ -80,6 +80,9 @@ class Settings(BaseSettings):
     brain_sync_watcher: bool = True
     brain_context_max_tokens: int = 8000
     brain_require_review_for_policy_notes: bool = True
+    brain_sync_interval_seconds: int = Field(default=30, ge=5, le=3600)
+    brain_max_note_kb: int = Field(default=1024, ge=16, le=10240)
+    brain_obsidian_vault_name: str = ""
 
     # --- Media & storage ---
     ffmpeg_path: str = ""
@@ -137,6 +140,11 @@ class Settings(BaseSettings):
             raise UnsafeConfigurationError(
                 "ALLOW_UNAPPROVED_PUBLISH terkunci dan harus bernilai false. "
                 "Publikasi tanpa approval Manager tidak diizinkan."
+            )
+        if not self.brain_require_review_for_policy_notes:
+            raise UnsafeConfigurationError(
+                "BRAIN_REQUIRE_REVIEW_FOR_POLICY_NOTES terkunci dan harus bernilai true. "
+                "Aturan perusahaan, policy, dan playbook di Brain hanya boleh diubah Manager."
             )
         if self.app_env in {"development", "test"} and not self.jwt_secret.get_secret_value():
             # Development tanpa JWT_SECRET: pakai rahasia acak sementara (sesi hilang saat restart).

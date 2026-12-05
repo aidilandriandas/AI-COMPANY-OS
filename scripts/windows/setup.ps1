@@ -3,7 +3,7 @@
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..\..")
 
-foreach ($cmd in "uv", "node", "npm", "docker") {
+foreach ($cmd in "uv", "node", "npm", "docker", "git") {
     if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
         throw "Perintah '$cmd' tidak ditemukan. Lihat docs\WINDOWS_SETUP.md bagian Prasyarat."
     }

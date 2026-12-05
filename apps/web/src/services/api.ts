@@ -1,6 +1,19 @@
 import { useAuthStore } from "../stores/authStore";
 import type {
   AuditLogPage,
+  BrainCommit,
+  BrainContext,
+  BrainContextRequest,
+  BrainFacets,
+  BrainHealth,
+  BrainNote,
+  BrainPreview,
+  BrainSearchMode,
+  BrainSearchResult,
+  BrainSyncResult,
+  BrainTreeNode,
+  BrainVersion,
+  BrainWriteResult,
   DashboardSummary,
   HealthReport,
   Me,
@@ -18,6 +31,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status?: number,
+    /** Data tambahan dari backend (mis. `conflict_path`, `current_hash`, `findings`). */
+    public readonly data: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = "ApiError";
@@ -56,15 +71,23 @@ async function rawRequest(path: string, { method = "GET", body, auth = true }: R
   }
 }
 
-async function errorMessage(response: Response): Promise<string> {
+async function toApiError(response: Response): Promise<ApiError> {
   try {
-    const data = (await response.json()) as { detail?: unknown };
-    if (typeof data.detail === "string") return data.detail;
-    if (Array.isArray(data.detail)) return "Data yang dikirim tidak valid.";
+    const data = (await response.json()) as Record<string, unknown> & { detail?: unknown };
+    if (typeof data.detail === "string") return new ApiError(data.detail, response.status, data);
+    if (Array.isArray(data.detail)) return new ApiError("Data yang dikirim tidak valid.", response.status, data);
   } catch {
     /* bukan JSON */
   }
-  return `Backend merespons ${response.status}`;
+  return new ApiError(`Backend merespons ${response.status}`, response.status);
+}
+
+function queryString(params: Record<string, string | number | undefined | null>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+  }
+  return query.toString();
 }
 
 let refreshInFlight: Promise<boolean> | null = null;
@@ -99,7 +122,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (response.status === 401 && auth && retryOn401) {
     if (await refreshSession()) response = await rawRequest(path, options);
   }
-  if (!response.ok) throw new ApiError(await errorMessage(response), response.status);
+  if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
@@ -138,11 +161,32 @@ export const api = {
   updateUser: (id: string, body: { full_name?: string; is_active?: boolean; roles?: string[] }) =>
     request<UserRecord>(`/api/v1/users/${id}`, { method: "PATCH", body }),
 
-  auditLogs: (params: Record<string, string | number | undefined>) => {
-    const query = new URLSearchParams();
-    for (const [key, value] of Object.entries(params)) {
-      if (value !== undefined && value !== "") query.set(key, String(value));
-    }
-    return request<AuditLogPage>(`/api/v1/audit-logs?${query.toString()}`);
+  auditLogs: (params: Record<string, string | number | undefined>) =>
+    request<AuditLogPage>(`/api/v1/audit-logs?${queryString(params)}`),
+
+  brain: {
+    tree: () => request<BrainTreeNode[]>("/api/v1/brain/tree"),
+    facets: () => request<BrainFacets>("/api/v1/brain/facets"),
+    note: (path: string) => request<BrainNote>(`/api/v1/brain/note?${queryString({ path })}`),
+    preview: (path: string, content: string) =>
+      request<BrainPreview>("/api/v1/brain/note/preview", { method: "POST", body: { path, content } }),
+    save: (body: { path: string; content: string; base_hash: string | null; message?: string }) =>
+      request<BrainWriteResult>("/api/v1/brain/note", { method: "PUT", body }),
+    remove: (path: string, base_hash: string) =>
+      request<{ path: string; commit: string | null }>("/api/v1/brain/note/delete", {
+        method: "POST",
+        body: { path, base_hash, confirm: true },
+      }),
+    search: (q: string, mode: BrainSearchMode, filters: { type?: string; mission?: string; tag?: string } = {}) =>
+      request<BrainSearchResult>(`/api/v1/brain/search?${queryString({ q, mode, ...filters })}`),
+    history: (path: string) => request<BrainCommit[]>(`/api/v1/brain/history?${queryString({ path })}`),
+    version: (path: string, commit: string) =>
+      request<BrainVersion>(`/api/v1/brain/history/version?${queryString({ path, commit })}`),
+    restore: (path: string, commit: string, base_hash: string | null) =>
+      request<BrainWriteResult>("/api/v1/brain/history/restore", { method: "POST", body: { path, commit, base_hash } }),
+    sync: () => request<BrainSyncResult>("/api/v1/brain/sync", { method: "POST" }),
+    health: () => request<BrainHealth>("/api/v1/brain/health"),
+    context: (body: BrainContextRequest) =>
+      request<BrainContext>("/api/v1/brain/context", { method: "POST", body }),
   },
 };

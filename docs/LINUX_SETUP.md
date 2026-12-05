@@ -125,6 +125,8 @@ make help
 
 Obsidian → **Open folder as vault** → pilih folder `brain` di dalam repository.
 
+Vault dibuat otomatis saat backend pertama kali berjalan, lengkap dengan riwayat versi Git (karena itu `git` wajib terpasang). Perubahan dari Obsidian terindeks otomatis setiap 30 detik, atau seketika lewat tombol **Sinkronkan** di Brain Explorer. Jangan menulis API key/password di catatan. Panduan lengkap: [BRAIN_DESIGN.md](BRAIN_DESIGN.md#membuka-vault-di-obsidian).
+
 ## 5. Tes
 
 ```bash

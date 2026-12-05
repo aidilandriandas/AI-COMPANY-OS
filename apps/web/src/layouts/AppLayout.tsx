@@ -6,6 +6,7 @@ import { NAV_ITEMS } from "./navigation";
 const TITLES: Record<string, { title: string; subtitle: string }> = {
   "/": { title: "Executive Dashboard", subtitle: "Ringkasan status sistem perusahaan AI" },
   "/users": { title: "Users & Access", subtitle: "Akun manusia, role, dan hak akses (RBAC)" },
+  "/brain": { title: "Brain Explorer", subtitle: "Otak permanen perusahaan — kompatibel Obsidian, tetap ada saat provider AI diganti" },
   "/audit": { title: "Audit Log", subtitle: "Catatan semua tindakan penting — tidak dapat diubah atau dihapus" },
   "/account": { title: "Akun Saya", subtitle: "Password dan sesi login" },
 };

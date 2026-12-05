@@ -6,6 +6,8 @@ Jalankan dari root repository:
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 import time
 import uuid
@@ -18,12 +20,36 @@ from fastapi.responses import JSONResponse
 
 from backend.app.api.admin_routes import router as admin_router
 from backend.app.api.auth_routes import router as auth_router
+from backend.app.api.brain_routes import router as brain_router
 from backend.app.api.routes import router
 from backend.app.core.config import APP_VERSION, get_settings
 from backend.app.core.logging import configure_logging
+from backend.app.services.brain.service import BrainError, BrainService
 from brain_engine.vault.structure import initialize_vault
 
 logger = logging.getLogger("aicos")
+
+
+async def _brain_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
+    """Sinkronisasi awal + (bila BRAIN_SYNC_WATCHER=true) pemindaian berkala perubahan dari Obsidian."""
+    from backend.app.database.session import get_session_factory
+
+    def run_once() -> None:
+        with get_session_factory()() as db:
+            result = BrainService(settings).sync(db, actor_label="sinkronisasi otomatis")
+        if result.changed or result.embeddings_updated:
+            logger.info("Sinkronisasi Brain: %s", result.summary())
+
+    while True:
+        try:
+            await asyncio.to_thread(run_once)
+        except Exception:  # noqa: BLE001 — database mati tidak boleh menghentikan aplikasi
+            logger.warning(
+                "Sinkronisasi Brain gagal (database belum siap?). Dicoba lagi nanti.", exc_info=True
+            )
+        if not settings.brain_sync_watcher:
+            return
+        await asyncio.sleep(settings.brain_sync_interval_seconds)
 
 
 def create_app() -> FastAPI:
@@ -51,7 +77,24 @@ def create_app() -> FastAPI:
                 "JWT_SECRET kosong: memakai rahasia sementara. Semua sesi login hilang saat backend restart. "
                 "Jalankan scripts setup untuk membuat JWT_SECRET permanen di .env."
             )
+        brain = BrainService(settings)
+        if settings.brain_git_versioning and not brain.versioning_enabled:
+            logger.warning(
+                "BRAIN_GIT_VERSIONING aktif tetapi git tidak ditemukan: riwayat versi Brain nonaktif."
+            )
+        try:
+            if brain.ensure_versioning():
+                logger.info("Repository Git vault Brain dibuat di %s", settings.brain_path)
+        except Exception:  # noqa: BLE001
+            logger.exception("Gagal menyiapkan Git vault Brain")
+        sync_task = None
+        if settings.app_env != "test":
+            sync_task = asyncio.create_task(_brain_sync_loop(settings))
         yield
+        if sync_task is not None:
+            sync_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await sync_task
         logger.info("AI Company OS berhenti")
 
     app = FastAPI(
@@ -105,9 +148,14 @@ def create_app() -> FastAPI:
         )
         return response
 
+    @app.exception_handler(BrainError)
+    async def brain_error_handler(_: Request, exc: BrainError) -> JSONResponse:
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.message, **exc.extra})
+
     app.include_router(router)
     app.include_router(auth_router)
     app.include_router(admin_router)
+    app.include_router(brain_router)
     return app
 
 

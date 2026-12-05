@@ -16,7 +16,8 @@ header `X-Request-ID` (juga tercatat di audit log).
 |---|---|
 | 401 | Token tidak ada, tidak valid, kedaluwarsa, atau sesi dicabut |
 | 403 | Permission kurang |
-| 409 | Konflik (username/email dipakai, Manager terakhir, dsb.) |
+| 409 | Konflik (username/email dipakai, Manager terakhir, catatan Brain sudah berubah, dsb.) |
+| 422 | Data tidak valid (termasuk catatan Brain berisi rahasia atau path tidak sah) |
 | 423 | Akun dikunci sementara karena terlalu banyak salah password |
 
 ## Publik (tanpa login)
@@ -65,6 +66,29 @@ Respons login/refresh:
 | PATCH | `/api/v1/users/{id}` | `users:manage` | `{"full_name"?, "is_active"?, "roles"?}`. Menonaktifkan user mencabut semua sesinya |
 | GET | `/api/v1/roles` | `users:read` | Role + permission |
 | GET | `/api/v1/audit-logs` | `audit:read` | Filter: `action` (awalan), `outcome` (`success`/`failure`/`denied`), `actor`, `since`, `until`, `limit` (≤200), `offset` |
+
+## Brain (`/api/v1/brain`, Phase 3)
+
+Baca membutuhkan `brain:read`; tulis, hapus, restore, dan sinkronisasi membutuhkan `brain:read` + `brain:write`.
+Path catatan selalu relatif terhadap vault, mis. `03-knowledge/piramida.md`. Error Brain dapat membawa field
+tambahan selain `detail` (mis. `current_hash`, `conflict_path`, `findings`, `kinds`, `lines`).
+
+| Method | Path | Keterangan |
+|---|---|---|
+| GET | `/brain/tree` | Pohon folder & catatan (dari filesystem + metadata indeks) |
+| GET | `/brain/notes` | Daftar catatan. Filter: `type`, `mission`, `agent`, `tag`, `limit` |
+| GET | `/brain/facets` | Nilai tipe, misi, agent, tag yang ada |
+| GET | `/brain/note?path=` | Isi, frontmatter, `content_hash`, tautan keluar, backlink, `obsidian_uri`, `can_edit`. Catatan berisi rahasia: isi dikosongkan, `secret_findings` berisi jenis + baris |
+| POST | `/brain/note/preview` | `{"path", "content"}` → isi setelah normalisasi, diff, temuan rahasia, error/peringatan. Tidak menyimpan |
+| PUT | `/brain/note` | `{"path", "content", "base_hash", "message"?}`. Buat baru: `base_hash: null`. Ubah: `base_hash` = `content_hash` yang dibaca. `409` bila berbeda (+`conflict_path` usulan), `422` bila berisi rahasia |
+| POST | `/brain/note/delete` | `{"path", "base_hash", "confirm": true}` (Forget) |
+| GET | `/brain/search?q=&mode=` | `mode`: `hybrid` (default), `keyword`, `semantic`. Filter `type`, `mission`, `tag`, `limit`. Hasil: skor, potongan dengan penanda «…», label embedding mock |
+| GET | `/brain/history?path=` | Daftar versi Git catatan |
+| GET | `/brain/history/version?path=&commit=` | Isi + diff satu versi |
+| POST | `/brain/history/restore` | `{"path", "commit", "base_hash"}` → versi lama disimpan sebagai versi baru |
+| POST | `/brain/sync` | Pindai vault sekarang (perubahan dari Obsidian), re-index embedding |
+| GET | `/brain/health` | Statistik vault, indeks, embedding, Git, sinkronisasi |
+| POST | `/brain/context` | `{"agent"?, "mission"?, "task_path"?, "query"?, "max_tokens"?}` → konteks tersusun, bagian, perkiraan token, catatan yang tidak dimasukkan. Tidak memanggil AI |
 
 ### GET /api/v1/health
 

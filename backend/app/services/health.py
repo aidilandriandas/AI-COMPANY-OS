@@ -21,6 +21,7 @@ from backend.app.database.engine import get_engine
 from backend.app.database.redis_client import get_redis
 from backend.app.schemas.health import ComponentHealth, HealthReport
 from brain_engine.vault.structure import inspect_vault
+from brain_engine.versioning.git_vault import git_available
 from integrations.llm.registry import provider_status
 
 logger = logging.getLogger(__name__)
@@ -172,6 +173,8 @@ def check_brain(settings: Settings) -> ComponentHealth:
         "note_count": status.note_count,
         "size_kb": round(status.size_bytes / 1024, 1),
         "missing_folders": status.missing_folders,
+        "git_versioning": settings.brain_git_versioning,
+        "git_available": git_available(),
     }
     if not status.exists:
         return ComponentHealth(
@@ -188,10 +191,22 @@ def check_brain(settings: Settings) -> ComponentHealth:
             message=f"Folder vault tidak lengkap: {', '.join(status.missing_folders)}.",
             details=details,
         )
+    if settings.brain_git_versioning and not git_available():
+        return ComponentHealth(
+            name="Brain",
+            status="degraded",
+            message=(
+                f"Vault siap ({status.note_count} catatan), tetapi git tidak ditemukan: "
+                "riwayat versi nonaktif."
+            ),
+            details=details,
+        )
     return ComponentHealth(
         name="Brain",
         status="ok",
-        message=f"Vault siap ({status.note_count} catatan).",
+        message=f"Vault siap ({status.note_count} catatan, versi Git aktif)."
+        if settings.brain_git_versioning
+        else f"Vault siap ({status.note_count} catatan).",
         details=details,
     )
 

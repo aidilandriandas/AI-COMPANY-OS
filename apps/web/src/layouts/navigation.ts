@@ -17,7 +17,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "workflow", label: "Workflow Studio", icon: "⇄", phase: 6 },
   { key: "office", label: "AI Office", icon: "▦", phase: 5 },
   { key: "production", label: "Production Monitor", icon: "▶", phase: 6 },
-  { key: "brain", label: "Brain Explorer", icon: "✺", phase: 3 },
+  { key: "brain", label: "Brain Explorer", icon: "✺", phase: 3, path: "/brain", permission: "brain:read" },
   { key: "library", label: "Content & Assets", icon: "▤", phase: 7 },
   { key: "approval", label: "Approval Center", icon: "✓", phase: 8 },
   { key: "publishing", label: "Publishing Center", icon: "↑", phase: 8 },

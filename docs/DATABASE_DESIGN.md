@@ -8,6 +8,7 @@ PostgreSQL 16 + pgvector. Migrasi dengan Alembic (`backend/migrations`). Model S
 |---|---|
 | `0001_enable_pgvector` | Ekstensi `vector` |
 | `0002_identity_audit` | Tabel identity, RBAC, sesi, audit log; trigger append-only; seed role & permission |
+| `0003_brain_index` | Indeks Brain: `memory_notes`, `memory_links`, `memory_embeddings`, `context_snapshots` |
 
 ```bash
 uv run alembic upgrade head
@@ -17,7 +18,7 @@ uv run alembic upgrade head
 uv run alembic current
 ```
 
-## Tabel (Phase 2)
+## Tabel identity & audit (Phase 2)
 
 ```
 users ──< user_roles >── roles ──< role_permissions >── permissions
@@ -80,6 +81,47 @@ Trigger `activity_logs_no_update_delete` dan `activity_logs_no_truncate` menolak
 `TRUNCATE`. Catatan: pemilik database tetap dapat menonaktifkan trigger; untuk production, aplikasi sebaiknya
 memakai role database terpisah yang bukan pemilik tabel (Phase 10).
 
+## Tabel Brain (Phase 3, migrasi `0003_brain_index`)
+
+Indeks dari vault Markdown — dapat dihapus dan dibangun ulang dengan sinkronisasi kapan pun.
+
+### memory_notes
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `path` | varchar(255) unik | Path relatif di vault |
+| `note_id`, `title`, `note_type`, `mission`, `agent`, `status`, `source`, `trust` | | Dari frontmatter / folder |
+| `locked`, `pinned` | boolean | |
+| `tags` | varchar[] | Index GIN |
+| `frontmatter` | JSONB | Kosong untuk catatan berisi rahasia |
+| `frontmatter_error` | varchar | YAML rusak (file dari Obsidian) |
+| `body` | text | Kosong untuk catatan berisi rahasia |
+| `search_vector` | tsvector | Index GIN; konfigurasi `simple` |
+| `content_hash`, `size_bytes`, `file_mtime` | | Deteksi perubahan saat sinkronisasi |
+| `secret_findings` | JSONB | Jenis + nomor baris saja, tanpa nilai |
+| `note_created`, `note_updated`, `indexed_at` | | |
+
+### memory_links
+
+`source_note_id` → `memory_notes` (CASCADE), `target_raw`, `target_path` (null = belum terhubung; index untuk
+backlink), `heading`, `alias`, `origin` (`body` / `frontmatter`).
+
+### memory_embeddings
+
+`note_id` → `memory_notes` (CASCADE), `chunk_index`, `chunk_text`, `content_hash`, `embedding_model`, `dimensions`,
+`embedding` (pgvector tanpa dimensi tetap). Unik per (`note_id`, `embedding_model`, `chunk_index`). Vector hanya
+dibandingkan dengan vector bermodel **dan** berdimensi sama. Index ANN (HNSW) per model ditambahkan saat vault
+besar (Phase 10); untuk ribuan catatan pemindaian berurutan masih cepat.
+
+### context_snapshots
+
+Konteks persis yang disusun Context Builder: `purpose`, `agent`, `mission`, `task_path`, `provider`, `model`,
+`token_budget`, `token_estimate`, `sections` (JSONB), `content`, `created_by` → `users` (SET NULL).
+
+Ditunda: `memory_proposals` (usulan disimpan sebagai file di `_inbox/`, sesuai prinsip vault sebagai sumber
+kebenaran; tabel dibuat bersama Memory Inbox UI) dan `memory_access_logs` (penulisan sudah tercatat di
+`activity_logs`; log baca dibuat bersama Agent Mind View).
+
 ## Konvensi
 
 - UUID primary key, `created_at`/`updated_at` timestamptz, foreign key + index eksplisit, constraint `CHECK`.
@@ -89,5 +131,5 @@ memakai role database terpisah yang bukan pemilik tabel (Phase 10).
 
 ## Rencana tabel berikutnya
 
-Tabel domain lain (missions, ai_employees, brain, artifacts, approvals, publishing, dll.) dibuat pada fase
+Tabel domain lain (missions, ai_employees, artifacts, approvals, publishing, dll.) dibuat pada fase
 yang membangun fiturnya — lihat [MASTER_PROMPT.md](MASTER_PROMPT.md) Bagian 8.

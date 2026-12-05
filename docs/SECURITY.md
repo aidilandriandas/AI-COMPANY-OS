@@ -9,7 +9,7 @@
 4. Mock provider berlabel jelas `MOCK`; adapter yang belum dibuat tidak pernah dilaporkan sebagai terhubung.
 5. Database dan Redis hanya di-bind ke `127.0.0.1` dan tidak boleh diekspos ke internet.
 
-## Sudah diterapkan (Phase 1–2)
+## Sudah diterapkan (Phase 1–3)
 
 | Kontrol | Implementasi |
 |---|---|
@@ -33,13 +33,23 @@
 | Audit log | Login (sukses/gagal/terkunci), logout, refresh reuse, ganti/reset password, user create/update, sesi dicabut, akses ditolak (403). Ditulis dalam transaksi terpisah sehingga event gagal tetap tercatat. Tabel append-only (trigger menolak UPDATE/DELETE/TRUNCATE) |
 | Endpoint | Semua endpoint data membutuhkan login; publik hanya `/health/live`, `/health/ready` (tanpa detail), `/system/info`, login & refresh |
 | Production | Menolak start tanpa `JWT_SECRET`/`ENCRYPTION_KEY` kuat atau dengan `AUTH_COOKIE_SECURE=false` |
+| Brain: rahasia | Secret scanner (API key OpenAI/Anthropic/Google/AWS/GitHub/Stripe/Slack/HF, private key, JWT, bearer, kredensial di URL, `password=`/`api_key:`…, nilai rahasia aplikasi) sebelum menulis. File berisi rahasia dari Obsidian dikeluarkan dari indeks, Git vault, browser, dan konteks AI |
+| Brain: prompt injection | Tulisan agent selalu `trust: unverified`; Context Builder membungkus data tak terverifikasi dan menaruh aturan perusahaan di urutan pertama |
+| Brain: aturan & policy | Agent tidak dapat menulis `00-company/`, `06-playbooks/`, tipe policy/playbook, atau catatan `locked`; wajib usulan ke `_inbox/`. `BRAIN_REQUIRE_REVIEW_FOR_POLICY_NOTES` terkunci |
+| Brain: path | Path relatif tervalidasi; `..`, path absolut, folder tersembunyi, symlink keluar vault ditolak |
+| Brain: konflik | Penulisan wajib membawa hash versi; tidak pernah menimpa perubahan Obsidian diam-diam |
+| Brain: tampilan | Markdown dirender tanpa HTML mentah dan tanpa memuat gambar eksternal; sorotan hasil pencarian bukan HTML |
+| Brain: Git vault | Hook git dimatikan (`core.hooksPath`), tanpa signing/prompt, identitas commit lokal `*@*.aicos.local` (bukan email asli) |
+| Brain: audit | Tulis, hapus, restore, usulan, penolakan, dan sinkronisasi tercatat dengan diff |
+| `.gitignore` | Pola data lokal (`/brain/`, `/logs/`) di-anchor ke root; tes otomatis memastikan kode sumber tidak ikut ter-ignore |
 
 ## Belum diterapkan (fase berikutnya)
 
 - Pembatasan laju (rate limit) per IP di level reverse proxy, 2FA untuk Manager — dipertimbangkan sebelum production.
 - Role database terpisah (bukan pemilik tabel) agar trigger audit tidak bisa dimatikan aplikasi — Phase 10.
 - Enkripsi OAuth token & kredensial provider — Phase 8/9.
-- Secret scanner Brain & label `trust` — Phase 3.
+- Memory Inbox UI (approve/reject usulan agent), Pin/Lock/Archive dari UI — Phase 10.
+- Secret scanner berbasis entropi untuk rahasia berformat tak dikenal — dipertimbangkan.
 - Policy Engine (R0–R5), Kill Switch aktif, approval terikat hash — Phase 4 & 8.
 - Backup database & vault — Phase 10.
 

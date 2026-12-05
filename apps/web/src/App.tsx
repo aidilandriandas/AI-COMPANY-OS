@@ -3,13 +3,14 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { AppLayout } from "./layouts/AppLayout";
 import { AccountPage } from "./pages/AccountPage";
 import { AuditLogPage } from "./pages/AuditLogPage";
+import { BrainPage } from "./pages/BrainPage";
 import { DashboardRoute } from "./pages/DashboardRoute";
 import { LoginPage } from "./pages/LoginPage";
 import { UsersPage } from "./pages/UsersPage";
 import { refreshSession } from "./services/api";
 import { useAuthStore } from "./stores/authStore";
 
-export const CURRENT_PHASE = 2;
+export const CURRENT_PHASE = 3;
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const status = useAuthStore((s) => s.status);
@@ -57,6 +58,14 @@ export function AppRoutes() {
           element={
             <RequirePermission permission="users:read">
               <UsersPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="brain"
+          element={
+            <RequirePermission permission="brain:read">
+              <BrainPage />
             </RequirePermission>
           }
         />

@@ -20,6 +20,7 @@ dikenal adalah `VITE_API_BASE_URL` (opsional, bukan rahasia).
 | `AUTONOMY_DEFAULT_MODE` | `supervised` | Validasi gagal |
 | `JWT_SECRET`, `ENCRYPTION_KEY` (staging/production) | ≥ 32 karakter acak | Aplikasi menolak start |
 | `AUTH_COOKIE_SECURE` (staging/production) | `true` | Aplikasi menolak start |
+| `BRAIN_REQUIRE_REVIEW_FOR_POLICY_NOTES` | `true` | Aplikasi menolak start |
 
 Rahasia acak dibuat otomatis oleh skrip setup. Untuk membuatnya manual (Windows & Linux):
 
@@ -47,10 +48,16 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `LOGIN_MAX_FAILED_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` | |
 | | `PASSWORD_MIN_LENGTH` | `12` | 8–128 |
 | | `AUTH_COOKIE_SECURE` | `false` | `true` wajib untuk HTTPS (staging/production) |
-| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `TTS_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | Phase 1 hanya `mock` |
-| | `AI_MODEL`, `AI_API_KEY`, `EMBEDDING_MODEL` | kosong | |
+| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `TTS_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | Saat ini hanya `mock` |
+| | `AI_MODEL`, `AI_API_KEY` | kosong | |
+| | `EMBEDDING_MODEL` | kosong | Untuk mock: kosong = `mock-hash-v1`. Mengganti nilai memicu re-index embedding bertahap |
 | Brain | `BRAIN_VAULT_PATH` | `./brain` | Relatif terhadap root repository |
-| | `BRAIN_GIT_VERSIONING`, `BRAIN_SYNC_WATCHER`, `BRAIN_CONTEXT_MAX_TOKENS`, `BRAIN_REQUIRE_REVIEW_FOR_POLICY_NOTES` | | Dipakai mulai Phase 3 |
+| | `BRAIN_GIT_VERSIONING` | `true` | Riwayat versi vault dengan Git (butuh `git` terpasang) |
+| | `BRAIN_SYNC_WATCHER` / `BRAIN_SYNC_INTERVAL_SECONDS` | `true` / `30` | Pindai perubahan dari Obsidian berkala (5–3600 detik) |
+| | `BRAIN_CONTEXT_MAX_TOKENS` | `8000` | Budget default Context Builder |
+| | `BRAIN_MAX_NOTE_KB` | `1024` | Ukuran maksimum satu catatan |
+| | `BRAIN_OBSIDIAN_VAULT_NAME` | kosong | Nama vault di Obsidian untuk tombol Open in Obsidian (kosong = nama folder) |
+| | `BRAIN_REQUIRE_REVIEW_FOR_POLICY_NOTES` | `true` | Terkunci |
 | Storage | `STORAGE_PATH` | `./storage` | |
 | | `STORAGE_MAX_GB` | kosong | Kuota storage aplikasi; kosong = tanpa kuota |
 | | `STORAGE_WARNING_FREE_GB` | `20` | Peringatan bila ruang disk kosong di bawah nilai ini |
