@@ -271,6 +271,44 @@ Perubahan Phase 8 untuk jenis baru: `ReviewPackage.project`, `ReviewBrief.kind`;
 `{"adapter": "netlify"}` (token diverifikasi `GET /user`; belum dikonfigurasi → `409`); paket manual punya `kind`,
 `site_url`, `url_missing`; `mark-published` untuk job `website` **wajib** `url`.
 
+## Phase 10: Finance, Analytics, Brain lanjutan, AI Office v3, Monitoring & Integrations
+
+Izin: baca keuangan/analitik/kantor = `missions:read`; ubah batas, rapat, layout = `missions:manage`; monitoring =
+`system:read`; cleanup/retensi/backup/housekeeping = `settings:manage`; Brain = `brain:read`/`brain:write`.
+
+| Method | Path | Keterangan |
+|---|---|---|
+| GET | `/api/v1/finance/report?days=&mission_id=` | Total biaya, per misi/karyawan/provider/output, deret harian; MOCK ditandai |
+| GET | `/api/v1/finance/records` \| `/finance/employees` | Buku besar biaya terbaru / ringkasan per karyawan |
+| PUT | `/api/v1/finance/limits/global` \| `/limits/missions/{id}` \| `/limits/employees/{id}` | Batas harian/bulanan (USD); `null` = tanpa batas |
+| GET | `/api/v1/analytics/overview?days=&mission_id=` | Metrik nyata (tugas, QC, approval, publikasi, biaya) + rekomendasi `rules-v1` |
+| GET/POST | `/api/v1/analytics/reports` | Daftar / buat laporan (ditulis ke Brain `05-learnings`, `unverified`) |
+| GET | `/api/v1/analytics/snapshots` | Snapshot harian |
+| GET | `/api/v1/brain/graph` | Node & edge wikilink (Graph View) |
+| POST | `/api/v1/brain/ask` | Ask the Brain: jawaban dari kutipan catatan + sumber (tanpa mengarang) |
+| GET | `/api/v1/brain/mind` \| `/mind/{snapshot_id}` | Agent Mind View: context snapshot yang dipakai agent |
+| GET | `/api/v1/brain/inbox` · POST `/inbox/resolve` | Memory Inbox (catatan agent yang menunggu review) |
+| POST | `/api/v1/brain/note/flags` | Pin / Lock / Arsip |
+| GET | `/api/v1/brain/timeline` \| `/export` | Timeline perubahan / Export ZIP vault |
+| POST | `/api/v1/brain/keeper/run` | Jalankan Brain Keeper sekarang |
+| GET | `/api/v1/office/meetings` \| `/meetings/config` \| `/meetings/{id}` | Rapat, batas, notulen + keputusan |
+| POST | `/api/v1/office/meetings` · `/meetings/{id}/cancel` | Mulai (2–8 peserta, ronde ≤ batas; Kill Switch → `409`) / batalkan |
+| GET | `/api/v1/office/standup?day=&mission_id=` · POST `/standup/run` | Daily Standup dari data runtime |
+| GET/PUT/DELETE | `/api/v1/office/layout/{floor}` | Office Editor (`executive` atau ID misi); `base_version` salah → `409` |
+| GET | `/api/v1/office/replay?hours=1..168&mission_id=` | Event untuk Replay/Time-lapse |
+| GET | `/api/v1/system/monitor` | Storage per kategori/misi, vault, backup, disk, kuota, peringatan, status housekeeping |
+| POST | `/api/v1/system/storage/cleanup-temp` | Hapus file temp lebih tua dari `STORAGE_TEMP_RETENTION_HOURS` |
+| GET/POST | `/api/v1/system/storage/retention` | Kandidat retensi / hapus file versi gagal-ditolak (`{"version_ids", "confirm": true}`) |
+| GET/POST | `/api/v1/system/backups` · GET `/backups/{id}/download` | Daftar / buat / unduh backup |
+| POST | `/api/v1/system/housekeeping/run` | Jalankan job terjadwal yang jatuh tempo sekarang |
+| GET | `/api/v1/integrations?mission_id=` | Status koneksi (AI, publishing, hosting, alat lokal) + registry tools & pemegangnya |
+
+Provider karyawan (`PUT /api/v1/employees/{id}`): `mock`, `mock-alt`, `anthropic`, `ollama`; lainnya → `422` dengan
+`supported`. `provider_state`: `MOCK` / `LOCAL` / `CONFIGURED` / `NOT_CONFIGURED`. Key tidak pernah dikirim ke klien.
+
+Bila `SERVE_FRONTEND=true` dan `apps/web/dist` ada, `GET /` dan rute SPA lain dilayani backend (satu origin);
+`/api*`, `/docs`, `/redoc`, `/openapi.json` tidak pernah tertimpa.
+
 ## CLI administrasi
 
 ```bash

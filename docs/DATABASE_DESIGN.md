@@ -194,6 +194,18 @@ Status `artifacts`/`artifact_versions` ditambah `approved`, `published`, `reject
 | `hosted_sites` | `artifact_id`, `provider` (mock/netlify/manual), `external_site_id`, `site_name`, `url`, `last_deploy_id`, `last_deployed_at` | Satu situs per artefak + provider; deploy berikutnya memakai situs yang sama |
 | `publishing_channels.adapter` | + `netlify` | Token Netlify tidak disimpan di database (hanya `.env`) |
 
+## Phase 10 (migrasi `0010_phase10`)
+
+| Tabel / kolom | Isi | Catatan |
+|---|---|---|
+| `cost_records` | `kind`, `provider`, `model`, `purpose`, misi/karyawan/run/versi, token, unit, `cost` (USD), `is_mock` | Buku besar biaya; setiap panggilan provider dicatat, termasuk yang ditolak tapi ditagih |
+| `ai_employees.budget_daily` / `budget_monthly` | Batas biaya per karyawan | Batas misi di kolom misi; batas global di `system_settings` |
+| `analytics_snapshots`, `analytics_reports` | Metrik harian & laporan (dengan path catatan Brain) | Metrik dari data nyata, tanpa angka karangan |
+| `meetings`, `meeting_participants`, `meeting_turns` | Agenda, status, ronde, notulen, keputusan, token & biaya | `previous_status` peserta dipulihkan setelah rapat |
+| `standup_reports` | Satu laporan per hari per karyawan | Unique `(day, employee_id)`, upsert |
+| `office_layouts` | Susunan ruang/meja/avatar per lantai + `version` | Tanpa koordinat bebas |
+| `backup_records` | File, ukuran, SHA-256, isi (db/vault), status, pemicu, `detail` (rotasi) | File di `BACKUP_PATH` |
+
 ## Konvensi
 
 - UUID primary key, `created_at`/`updated_at` timestamptz, foreign key + index eksplisit, constraint `CHECK`.
@@ -203,5 +215,5 @@ Status `artifacts`/`artifact_versions` ditambah `approved`, `published`, `reject
 
 ## Rencana tabel berikutnya
 
-Tabel domain lain (analytics, finance, dll.) dibuat pada fase
-yang membangun fiturnya — lihat [MASTER_PROMPT.md](MASTER_PROMPT.md) Bagian 8.
+Semua tabel domain dari [MASTER_PROMPT.md](MASTER_PROMPT.md) Bagian 8 yang dibutuhkan fitur Phase 1–10 sudah dibuat.
+Tabel baru berikutnya ditambahkan lewat migrasi Alembic bersama fitur yang memakainya.

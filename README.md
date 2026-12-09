@@ -5,7 +5,7 @@ startup, website + promosi, dll.), memiliki **Brain** (otak permanen kompatibel 
 (kantor virtual), dan **Human Manager** yang memegang kendali penuh. Setiap upload **wajib direview dan
 di-approve Manager** — aturan ini terkunci.
 
-> **Status: Phase 9 — Startup Builder & Website + Growth selesai** (menunggu persetujuan untuk Phase 10).
+> **Status: Phase 10 (fase terakhir) selesai — versi 1.0.0** (menunggu persetujuan Manager).
 > Yang sudah berjalan: backend FastAPI, dashboard React, PostgreSQL 16 + pgvector, Redis 7, health check,
 > logging dengan penyensoran rahasia, login Manager, JWT + sesi, RBAC, audit log append-only, dan
 > **Brain**: vault Markdown kompatibel Obsidian dengan riwayat versi Git, indeks & pencarian (keyword + semantik),
@@ -25,8 +25,24 @@ di-approve Manager** — aturan ini terkunci.
 > dokumen startup (riset pasar, validasi, business plan, PRD, pitch), **kode MVP di repository git + test `node --test`**,
 > landing page, dan posting promosi — pratinjau situs ter-sandbox, approval R3 terikat SHA-256 bundle situs, deploy
 > **Netlify API resmi** / manual / MOCK, promosi terjadwal memakai URL situs yang online (penulis masih template MOCK).
-> Berjalan di **Windows dan Linux**. Fitur lain dibangun bertahap (lihat
+> Phase 10 menambahkan **Finance & Budget** (buku besar biaya, batas global/misi/karyawan ditegakkan), **Analytics
+> Center** (metrik nyata, laporan ke Brain `05-learnings`), **Brain Explorer lanjutan** (Graph View, Ask the Brain,
+> Agent Mind View, Memory Inbox, Pin/Lock/Arsip, Timeline, Export ZIP, **Brain Keeper**), **AI Office v3** (Meeting Room +
+> notulen, Daily Standup, Office Editor, Replay), **Monitoring & Backup** (storage, kuota, retensi dengan konfirmasi,
+> backup terjadwal database + vault), **Integrations & Tools**, **provider AI nyata** (Claude lewat API resmi Anthropic,
+> model lokal Ollama — key hanya di `.env` backend), dan **aplikasi desktop Tauri** (paket `.deb` teruji; installer
+> Windows lewat GitHub Actions). Berjalan di **Windows dan Linux** (lihat
 > [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)).
+
+| AI Office v3 — Meeting Room | Brain Graph View |
+|---|---|
+| ![Rapat](docs/images/phase10-office-meeting.png) | ![Graph](docs/images/phase10-brain-graph.png) |
+| **Finance & Budget** | **Analytics Center** |
+| ![Finance](docs/images/phase10-finance.png) | ![Analytics](docs/images/phase10-analytics.png) |
+| **Monitoring & Backup** | **Integrations & Tools** |
+| ![Monitoring](docs/images/phase10-monitoring.png) | ![Integrations](docs/images/phase10-integrations.png) |
+
+Backup & restore: [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) · Desktop: [apps/desktop/README.md](apps/desktop/README.md).
 
 | Website & Startup Studio | Paket review situs |
 |---|---|
@@ -130,16 +146,17 @@ uv run python -m backend.app.cli reset-password --username manager
 | Folder | Isi |
 |---|---|
 | `apps/web` | Dashboard React + TypeScript + Vite + Tailwind + Zustand |
-| `apps/desktop` | Aplikasi Tauri 2 (Phase 10) |
+| `apps/desktop` | Aplikasi desktop Tauri 2: splash + jendela ke dashboard backend, ikon, konfigurasi installer |
 | `backend` | FastAPI, konfigurasi, logging, health check, auth & RBAC, audit log, migrasi Alembic, CLI, tes |
 | `scripts/linux`, `scripts/windows`, `Makefile` | Skrip setup, menjalankan, dan tes per sistem operasi |
 | `brain_engine` | Vault Brain: struktur, catatan, wikilink, secret scanner, versi Git, chunking |
 | `ai_engine`, `workers` | Orchestrator (LangGraph), logika Content Factory (`ai_engine/content`), worker Celery |
-| `integrations` | Adapter provider (LLM/embedding MOCK) dan alat media: FFmpeg, TTS lokal, visual Pillow (`integrations/media`) |
+| `integrations` | Adapter provider (LLM: MOCK, Anthropic, Ollama; embedding MOCK), alat media: FFmpeg, TTS lokal, visual Pillow (`integrations/media`), hosting & publishing |
 | `assets` | Font DejaVu (lisensi bebas) untuk visual & subtitle |
 | `infrastructure` | Docker, monitoring, deployment |
 | `storage` | File media lokal — video ada di `storage/videos/<misi>/<konten>/v<N>/` (tidak di-commit) |
 | `brain` | Vault Brain lokal (tidak di-commit, dibuat otomatis) |
+| `backups` | Arsip backup database + vault (tidak di-commit) |
 | `docs` | Dokumentasi |
 
 ## Dokumentasi
@@ -149,5 +166,5 @@ uv run python -m backend.app.cli reset-password --username manager
 [DATABASE_DESIGN](docs/DATABASE_DESIGN.md) · [BRAIN_DESIGN](docs/BRAIN_DESIGN.md) ·
 [POLICY_AND_AUTONOMY](docs/POLICY_AND_AUTONOMY.md) · [AI_OFFICE](docs/AI_OFFICE.md) ·
 [MISSION_TEMPLATES](docs/MISSION_TEMPLATES.md) · [CONTENT_FACTORY](docs/CONTENT_FACTORY.md) · [SECURITY](docs/SECURITY.md) · [TESTING](docs/TESTING.md) ·
-[DEPLOYMENT](docs/DEPLOYMENT.md) · [DEVELOPMENT_ROADMAP](docs/DEVELOPMENT_ROADMAP.md) ·
+[DEPLOYMENT](docs/DEPLOYMENT.md) · [BACKUP_RESTORE](docs/BACKUP_RESTORE.md) · [DEVELOPMENT_ROADMAP](docs/DEVELOPMENT_ROADMAP.md) ·
 [MASTER_PROMPT](docs/MASTER_PROMPT.md)

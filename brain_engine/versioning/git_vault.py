@@ -11,6 +11,7 @@ import logging
 import re
 import shutil
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +19,9 @@ logger = logging.getLogger(__name__)
 
 _COMMIT_RE = re.compile(r"^[0-9a-f]{7,40}$")
 _SEP = "\x1f"
+#: Percobaan ulang saat `index.lock` dipegang proses Git lain (API dan worker menulis vault yang sama)
+LOCK_RETRIES = 5
+LOCK_RETRY_SECONDS = 0.2
 _GITIGNORE = """# Dibuat oleh AI Company OS — file lokal Obsidian & sementara
 .obsidian/workspace*.json
 .obsidian/cache
@@ -81,17 +85,23 @@ class VaultGit:
             "core.autocrlf=false",
             *args,
         ]
-        result = subprocess.run(  # noqa: S603 — argumen bukan dari shell
-            cmd,
-            cwd=self.vault,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            env=env,
-            timeout=30,
-            check=False,
-        )
+        # API dan worker adalah proses terpisah yang sama-sama menulis vault: bila Git proses lain sedang
+        # memegang `index.lock`, tunggu sebentar lalu coba lagi (bukan menghapus lock milik proses lain).
+        for attempt in range(LOCK_RETRIES + 1):
+            result = subprocess.run(  # noqa: S603 — argumen bukan dari shell
+                cmd,
+                cwd=self.vault,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=env,
+                timeout=30,
+                check=False,
+            )
+            if result.returncode == 0 or "index.lock" not in result.stderr or attempt == LOCK_RETRIES:
+                break
+            time.sleep(LOCK_RETRY_SECONDS * (attempt + 1))
         if check and result.returncode != 0:
             raise VaultGitError(result.stderr.strip() or f"git {args[0]} gagal")
         return result

@@ -111,6 +111,22 @@ dengan skor · Brain Health · pratinjau Context Builder · tombol Open in Obsid
 
 ![Catatan](images/phase3-brain-note.png)
 
+## Brain Explorer v2 & Brain Keeper (Phase 10)
+
+- **Graph View**: graf wikilink catatan (filter tipe/misi), klik node membuka catatan.
+- **Ask the Brain**: pertanyaan dijawab dengan kutipan dari catatan yang ditemukan pencarian + daftar sumber; bila
+  tidak ada sumber, jawabannya mengatakan tidak tahu (tidak mengarang). Provider MOCK diberi label.
+- **Agent Mind View**: context snapshot yang benar-benar dipakai agent pada sebuah langkah (catatan mana, token,
+  yang tidak dimasukkan).
+- **Memory Inbox**: catatan/usulan agent berstatus `unverified` menunggu Manager (terima → `trusted`, tolak, arsip).
+- **Pin / Lock / Arsip** dari UI; **Timeline** perubahan; **Export ZIP** vault.
+- **Brain Keeper** (`ai-brain-keeper`, harian lewat housekeeping atau manual): laporan kesehatan (tautan putus, catatan
+  yatim, duplikat judul, catatan basi, inbox menumpuk) ditulis sebagai catatan agent `unverified`; tidak pernah
+  menghapus atau mengubah catatan kebijakan.
+- **Learnings**: laporan Analytics ditulis ke `05-learnings/` sebagai `unverified`.
+
+![Graph View](images/phase10-brain-graph.png)
+
 ## Membuka vault di Obsidian
 
 1. Pasang Obsidian dari obsidian.md (Windows: installer `.exe`; Linux: AppImage, `.deb`, atau Flatpak).

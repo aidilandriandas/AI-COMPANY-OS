@@ -232,3 +232,20 @@ def test_vault_git_commit_history_show(tmp_path: Path) -> None:
     assert git.show_file(first, "03-knowledge/a.md") == "versi 1\n"
     assert "+versi 2" in git.diff_of_commit(second, "03-knowledge/a.md")
     assert (vault / ".gitignore").exists() and git.uncommitted_count() == 0
+
+
+@pytest.mark.skipif(not git_available(), reason="git tidak terpasang")
+def test_vault_git_waits_for_lock_held_by_other_process(tmp_path: Path) -> None:
+    """API & worker menulis vault yang sama: lock Git sementara proses lain tidak menggagalkan commit."""
+    import threading
+
+    vault = tmp_path / "brain"
+    (vault / "03-knowledge").mkdir(parents=True)
+    git = VaultGit(vault)
+    git.init()
+    (vault / "03-knowledge" / "a.md").write_text("isi\n", encoding="utf-8")
+    lock = vault / ".git" / "index.lock"
+    lock.write_text("", encoding="utf-8")
+    threading.Timer(0.3, lock.unlink).start()  # "proses lain" selesai sebentar lagi
+    assert git.commit_paths(["03-knowledge/a.md"], "buat a", ("boss (manager)", "boss@manager.aicos.local"))
+    assert not lock.exists()

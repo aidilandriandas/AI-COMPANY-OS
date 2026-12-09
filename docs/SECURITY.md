@@ -9,7 +9,7 @@
 4. Mock provider berlabel jelas `MOCK`; adapter yang belum dibuat tidak pernah dilaporkan sebagai terhubung.
 5. Database dan Redis hanya di-bind ke `127.0.0.1` dan tidak boleh diekspos ke internet.
 
-## Sudah diterapkan (Phase 1–7)
+## Sudah diterapkan (Phase 1–10)
 
 | Kontrol | Implementasi |
 |---|---|
@@ -64,15 +64,20 @@
 | Situs & kode (Phase 9) | JSON-LD di-escape (`<`, `>`, `&`); QA hard-fail bila ada skrip pihak ketiga atau pola rahasia/API key di file situs; brief berisi rahasia ditolak; git MVP lokal tanpa remote |
 | Deploy & promosi (Phase 9) | R3: hanya setelah approval terikat SHA-256 `site.zip` + hash teks promosi; validasi ulang sebelum deploy; `NETLIFY_AUTH_TOKEN` hanya di `.env` backend (disensor di log, tidak pernah di respons/`VITE_`); posting tanpa URL online diblokir (tidak ada tautan palsu) |
 
+| Biaya (Phase 10) | Budget Engine memeriksa batas global/misi/karyawan sebelum setiap pekerjaan berbiaya (langkah agent, balasan chat, giliran rapat); batas tercapai → pekerjaan tidak dimulai + notifikasi. Semua panggilan tercatat di `cost_records`, termasuk yang ditolak model tetapi ditagih |
+| Provider AI nyata (Phase 10) | `ANTHROPIC_API_KEY` hanya di `.env` backend, disensor di log, tidak pernah di respons API/`VITE_`; status `CONFIGURED` tidak mengirim permintaan uji (tidak ada biaya diam-diam); model tanpa harga ditolak; keluaran model tetap melewati Policy Engine & approval yang sama |
+| Rapat AI (Phase 10) | Usulan berisiko di notulen menjadi permintaan Approval Center (R3+) atau diblokir; Kill Switch menghentikan rapat |
+| Backup & retensi (Phase 10) | Password database lewat env `PGPASSWORD`, bukan argumen proses; unduhan backup butuh `settings:manage` dan path diverifikasi di dalam `BACKUP_PATH`; hapus file versi hanya untuk status gagal/ditolak/dibatalkan, hanya ID kandidat saat ini, dengan konfirmasi Manager; versi final & catatan Brain tidak pernah dihapus otomatis |
+| Desktop (Phase 10) | Tauri: CSP ketat, capability minimal untuk jendela utama, hanya origin backend yang dimuat di jendela; tautan lain dibuka di browser sistem. Dashboard satu origin dengan API sehingga cookie refresh tetap `SameSite=strict` |
+
 ## Belum diterapkan (fase berikutnya)
 
 - Pembatasan laju (rate limit) per IP di level reverse proxy, 2FA untuk Manager — dipertimbangkan sebelum production.
-- Role database terpisah (bukan pemilik tabel) agar trigger audit tidak bisa dimatikan aplikasi — Phase 10.
-- Enkripsi kredensial provider AI (Phase 9). Token OAuth platform sudah terenkripsi (Phase 8).
-- Memory Inbox UI (approve/reject usulan agent), Pin/Lock/Archive dari UI — Phase 10.
+- Role database terpisah (bukan pemilik tabel) agar trigger audit tidak bisa dimatikan aplikasi.
+- Key provider AI disimpan di `.env` backend (tidak di database); vault rahasia OS/keyring dipertimbangkan.
+- Backup belum dienkripsi; simpan `BACKUP_PATH` di disk terenkripsi atau salin ke lokasi aman.
 - Secret scanner berbasis entropi untuk rahasia berformat tak dikenal — dipertimbangkan.
-- Penegakan budget otomatis (R2) — Phase 10.
-- Backup database & vault — Phase 10.
+- Code signing installer desktop (Windows/macOS) — butuh sertifikat milik pemilik produk.
 
 ## Melaporkan masalah
 

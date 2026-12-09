@@ -51,6 +51,17 @@ Pesan Manager masuk inbox tugas dan dibaca agent di langkah "Kerjakan tugas" ber
 di chat. Instruksi berisiko (upload/publish, deploy, hapus, bayar) **tidak** dijalankan langsung: diteruskan ke
 Policy Engine sebagai permintaan agent (butuh approval Manager atau diblokir). Semua pesan tercatat di Brain & audit.
 
+## Fitur v3 (Phase 10)
+
+| Fitur | Keterangan |
+|---|---|
+| Meeting Room | Manager memilih agenda, 2–8 peserta, ronde ≤ `OFFICE_MEETING_MAX_ROUNDS`. Dijalankan worker; Kill Switch & Budget Engine dicek sebelum setiap giliran (giliran dilewati dengan keterangan bila budget habis). Moderator menyusun ringkasan; baris `USUL:`/`KEPUTUSAN:` berisiko (publish, deploy, hapus, bayar) menjadi permintaan di Approval Center, bukan dieksekusi. Notulen ditulis ke Brain (`07-daily/` dan `04-decisions/`). Keluaran MOCK diberi label |
+| Daily Standup | Disusun dari data runtime (tugas selesai, sedang dikerjakan, hambatan) — tanpa LLM, gratis, tidak mengarang. Manual atau otomatis harian (`OFFICE_DAILY_STANDUP=true`), ringkasan di Brain `07-daily/` |
+| Office Editor | Manager mengatur ruang (nama, departemen), pindah meja (drag & drop atau pilihan "Pindah … ke"), dan avatar dari 12 varian orisinal. Disimpan per lantai dengan versi (simpan bersamaan → `409`); "Kembali ke bawaan" menghapus susunan kustom |
+| Replay / Time-lapse | Memutar ulang event yang tersimpan (1 jam–7 hari): slider waktu, putar/jeda, kecepatan, status per karyawan pada titik waktu itu. Tidak ada data yang direkam khusus atau dikarang |
+
+![Meeting Room](images/phase10-office-meeting.png)
+
 ## Aksesibilitas
 
 Setiap avatar adalah `role="button"` dengan label lengkap (nama, jabatan, status, tugas) dan bisa dipilih

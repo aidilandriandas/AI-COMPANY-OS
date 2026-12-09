@@ -48,8 +48,13 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `LOGIN_MAX_FAILED_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` | |
 | | `PASSWORD_MIN_LENGTH` | `12` | 8–128 |
 | | `AUTH_COOKIE_SECURE` | `false` | `true` wajib untuk HTTPS (staging/production) |
-| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | Saat ini hanya mock (`AI_PROVIDER`: `mock` / `mock-alt`, keduanya berlabel MOCK) |
-| | `AI_MODEL`, `AI_API_KEY` | kosong | |
+| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | LLM: `mock` / `mock-alt` (MOCK), `anthropic`, `ollama`. Provider per karyawan diatur di halaman AI Employees. Embedding/search/image/video: hanya mock |
+| | `AI_MODEL`, `AI_API_KEY` | kosong | `AI_API_KEY` dipakai sebagai key Anthropic bila `AI_PROVIDER=anthropic` dan `ANTHROPIC_API_KEY` kosong |
+| | `ANTHROPIC_API_KEY` | kosong | Key Claude. **Rahasia, hanya `.env` backend** (disensor di log, tidak pernah ke frontend/`VITE_`) |
+| | `ANTHROPIC_BASE_URL` | kosong | Opsional (proxy/gateway); kosong = API Anthropic |
+| | `ANTHROPIC_EFFORT` | `medium` | `low`…`max`; kosong = default model |
+| | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Server Ollama lokal |
+| | `LLM_TIMEOUT_SECONDS` / `LLM_MAX_OUTPUT_TOKENS` | `120` / `16000` | Per panggilan (5–900 dtk / 256–64000 token) |
 | | `EMBEDDING_MODEL` | kosong | Untuk mock: kosong = `mock-hash-v1`. Mengganti nilai memicu re-index embedding bertahap |
 | Brain | `BRAIN_VAULT_PATH` | `./brain` | Relatif terhadap root repository |
 | | `BRAIN_GIT_VERSIONING` | `true` | Riwayat versi vault dengan Git (butuh `git` terpasang) |
@@ -63,6 +68,14 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `STORAGE_WARNING_FREE_GB` | `20` | Peringatan bila ruang disk kosong di bawah nilai ini |
 | | `FFMPEG_PATH` | kosong | Kosong = cari `ffmpeg`/`ffprobe` di PATH. Isi path lengkap `ffmpeg(.exe)` bila tidak di PATH |
 | | `STORAGE_PROVIDER` | `local` | |
+| | `STORAGE_MAX_TEMP_GB`, `STORAGE_MAX_MISSION_GB` | kosong | Kuota temp dan per misi (versi baru ditolak `409` bila penuh) |
+| | `STORAGE_TEMP_RETENTION_HOURS` | `24` | Umur file temp sebelum dibersihkan otomatis |
+| | `STORAGE_RETENTION_DAYS` | `30` | Versi gagal/ditolak lebih tua dari ini jadi kandidat retensi (hapus tetap butuh konfirmasi) |
+| Desktop (Phase 10) | `SERVE_FRONTEND` / `FRONTEND_DIST_PATH` | `true` / `apps/web/dist` | Backend menyajikan dashboard hasil build (satu origin, dipakai aplikasi desktop) |
+| Backup (Phase 10) | `BACKUP_PATH` | `./backups` | Lokasi arsip backup |
+| | `BACKUP_INTERVAL_HOURS` / `BACKUP_KEEP` | `24` / `7` | `0` = backup terjadwal mati; simpan N terbaru |
+| | `BACKUP_PG_DOCKER_CONTAINER` | `aicos-postgres` | Dipakai bila `pg_dump` tidak ada di PATH |
+| | `HOUSEKEEPING_INTERVAL_SECONDS` | `300` | Interval pemeriksaan job terjadwal |
 | Content Factory | `TTS_PROVIDER` | `auto` | `auto` = Piper (bila `TTS_PIPER_MODEL` diisi) → eSpeak NG → MOCK; atau `piper` / `espeak` / `mock` (paksa). MOCK = nada, bukan suara, selalu berlabel |
 | | `TTS_VOICE` | `id` | Suara eSpeak NG (`id` = Bahasa Indonesia) |
 | | `TTS_WORDS_PER_MINUTE` | `150` | Kecepatan bicara eSpeak (80–260) |
@@ -81,13 +94,13 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `NETLIFY_API_BASE` | `https://api.netlify.com/api/v1` | Basis API Netlify |
 | | `NETLIFY_DEPLOY_TIMEOUT_SECONDS` | `180` | Batas tunggu deploy sampai status `ready` |
 | | `KILL_SWITCH` | `false` | `true` = Kill Switch global ON yang **tidak bisa dimatikan dari dashboard**. Manager juga bisa menyalakan Kill Switch dari Settings tanpa restart |
-| AI Office | `OFFICE_*` | lihat `.env.example` | Dipakai mulai Phase 5 |
+| AI Office | `OFFICE_*` | lihat `.env.example` | Phase 10: `OFFICE_DAILY_STANDUP` (standup otomatis harian), `OFFICE_MEETING_MAX_ROUNDS` |
 | Workers | `MAX_CONCURRENT_WORKERS` / `MAX_CONCURRENT_RENDER_JOBS` | `2` / `1` | `MAX_CONCURRENT_WORKERS` = concurrency worker Celery |
 | Orkestrasi | `ORCHESTRATOR_QUEUE` | `celery` | `celery` = worker terpisah (`make worker` / `start-worker.ps1`); `thread` = di dalam proses API, tanpa worker |
 | | `ORCHESTRATOR_RETRY_BACKOFF_SECONDS` | `5` | Dasar backoff eksponensial retry (0–600) |
 | | `ORCHESTRATOR_STALE_RUN_SECONDS` | `180` | Run tanpa heartbeat selama ini dianggap macet dan dipulihkan (30–86400) |
 | | `DAILY_VIDEO_TARGET` | `5` | |
-| Budget | `DAILY_BUDGET_LIMIT`, `MONTHLY_BUDGET_LIMIT` | kosong | Dipakai mulai Phase 10 |
+| Budget | `DAILY_BUDGET_LIMIT`, `MONTHLY_BUDGET_LIMIT` | kosong | Batas global (USD); juga bisa per misi/karyawan di halaman Finance |
 | Logging | `LOG_LEVEL` / `LOG_DIR` | `INFO` / `./logs` | |
 
 ## Variabel khusus skrip & tes

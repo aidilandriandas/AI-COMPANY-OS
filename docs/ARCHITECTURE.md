@@ -298,3 +298,32 @@ approve ─▶ job "website" (mock | netlify | manual) ─▶ record_deploy → 
     Access Token cukup di `.env` backend; adapter lain bisa ditambah di `integrations/web/hosting/`.
 60. **Promosi bergantung pada deploy di level job** (jadwal ulang / blokir / dilepas saat deploy tercatat), bukan
     merangkai approval terpisah: satu keputusan Manager mencakup situs + teks promosi yang sama-sama terikat hash.
+61. **Biaya dicatat per panggilan di `cost_records`, Budget Engine memeriksa sebelum pekerjaan berbiaya**: batas
+    global/misi/karyawan dicek sebelum langkah dimulai (bukan dipotong di tengah); MOCK & alat lokal selalu lolos
+    dan tercatat `is_mock`. Panggilan yang ditolak model tetapi ditagih (refusal) tetap dicatat.
+62. **Learnings ditulis ke Brain sebagai catatan `unverified` oleh agent** (`ai-brain-keeper`, `ai-operations-manager`):
+    jadwal tidak pernah menulis kebijakan; catatan kebijakan tetap butuh review Manager
+    (`BRAIN_REQUIRE_REVIEW_FOR_POLICY_NOTES=true`).
+63. **Rapat AI dijalankan di worker sebagai job tersendiri** dengan batas ronde/peserta, cek Kill Switch & Budget
+    sebelum setiap giliran; USUL/KEPUTUSAN berisiko dari notulen menjadi `action_request` (Approval Center), bukan
+    dieksekusi langsung.
+64. **Daily Standup disusun dari data runtime, tanpa LLM**: gratis, deterministik, tidak mengarang progres.
+65. **Office Editor menyimpan susunan logis (ruang + meja + avatar dari allowlist), bukan koordinat bebas**: tata
+    letak tetap dihitung frontend, validasi ketat di backend, versi optimistik mencegah tumpang tindih simpan.
+66. **Replay = event yang sudah tersimpan di database** (≤ 7 hari), diputar ulang di browser: tidak ada rekaman baru,
+    tidak ada data yang dikarang.
+67. **Housekeeping di loop asyncio proses API** (temp cleanup, snapshot analitik, Brain Keeper, standup, laporan
+    mingguan, backup) dengan status per periode di `system_settings`: satu instance cukup; multi-instance perlu
+    Celery beat + kunci terdistribusi.
+68. **Backup = `pg_dump` format custom + salinan vault (termasuk `.git`) dalam satu tar.gz + manifest SHA-256**:
+    `pg_dump` lokal dipakai bila ada, bila tidak lewat `docker exec` ke container Postgres; password lewat env
+    `PGPASSWORD`, tidak di argumen. Rotasi menyimpan N terbaru.
+69. **Retensi hanya untuk versi gagal/ditolak/dibatalkan dan hanya dengan konfirmasi Manager**: versi final,
+    file yang sedang diproses, dan catatan Brain tidak pernah dihapus otomatis.
+70. **Backend dapat menyajikan SPA (`SERVE_FRONTEND`) sehingga dashboard & API satu origin**: cookie refresh
+    `SameSite=strict` tetap berlaku di aplikasi desktop tanpa melonggarkan keamanan.
+71. **Aplikasi desktop = Tauri 2 sebagai jendela (splash + navigasi ke backend)**, bukan membundel Python/Postgres/
+    Redis: installer kecil, backend tetap satu sumber kebenaran; navigasi ke origin lain dibuka di browser sistem.
+72. **Provider AI nyata lewat SDK resmi (`anthropic`) dan API native Ollama**, key hanya di `.env` backend. Model tanpa
+    harga di tabel ditolak (biaya tidak pernah tercatat 0 diam-diam); error dibagi permanen vs sementara agar
+    retry hanya untuk yang bisa pulih. Status `CONFIGURED` tidak menguji key secara otomatis (tidak ada biaya diam-diam).
