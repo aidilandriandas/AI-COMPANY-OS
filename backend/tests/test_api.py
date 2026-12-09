@@ -35,7 +35,7 @@ def test_liveness_is_public(client: TestClient) -> None:
 
 def test_system_info_is_public_and_current_phase(client: TestClient) -> None:
     body = client.get("/api/v1/system/info").json()
-    assert body["phase"] == 4
+    assert body["phase"] == 5
 
 
 def test_ready_is_public_but_has_no_details(client: TestClient, healthy_infra: None) -> None:
@@ -98,7 +98,7 @@ def test_health_reports_all_components(
     assert set(body["components"]) == {"backend", "database", "redis", "ai_provider", "storage", "brain"}
     assert body["components"]["ai_provider"]["status"] == "mock"
     assert body["components"]["brain"]["status"] == "ok"
-    assert body["phase"] == 4
+    assert body["phase"] == 5
 
 
 def test_slow_check_times_out_instead_of_hanging(
@@ -123,12 +123,15 @@ def test_slow_check_times_out_instead_of_hanging(
 def test_dashboard_summary_has_no_fake_numbers(db_client: TestClient, manager_token: str) -> None:
     body = db_client.get("/api/v1/dashboard/summary", headers=auth(manager_token)).json()
     for metric in body["metrics"]:
-        if metric["available"]:
+        if metric["key"] == "ai_employees":
+            # Executive Layer (AI CEO, Operations Manager, Brain Keeper) selalu ada.
+            assert metric["value"] == 3
+        elif metric["available"]:
             # Angka nyata dari database (kosong di database tes).
             assert metric["value"] == 0
         else:
             assert metric["value"] is None
-            assert metric["available_in_phase"] > 4
+            assert metric["available_in_phase"] > 5
 
 
 def test_dashboard_safety_flags(db_client: TestClient, manager_token: str) -> None:

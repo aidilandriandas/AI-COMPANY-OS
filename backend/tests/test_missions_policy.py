@@ -166,7 +166,7 @@ def test_mission_lifecycle_transitions(db_client: TestClient, manager_token: str
         f"{API}/missions/{mid}", headers=auth(manager_token), json={"name": "Baru", "goal": "Tujuan baru"}
     )
     assert edit.status_code == 409
-    assert len(audit("mission.start")) == 2
+    assert len([a for a in audit("mission.start") if a.resource_id == mid]) == 2
 
 
 def test_update_mission_kpis(db_client: TestClient, manager_token: str) -> None:
@@ -539,7 +539,7 @@ def test_dashboard_summary_uses_real_mission_data(
     assert metrics["missions"]["value"] == 2
     assert metrics["missions_running"]["value"] == 1
     assert metrics["approval_queue"]["value"] == 1
-    assert metrics["ai_employees"]["value"] is None and metrics["ai_employees"]["available_in_phase"] == 5
+    assert metrics["ai_employees"]["value"] == 3 and metrics["ai_employees"]["available"] is True
     assert summary["mission_status_counts"]["running"] == 1 and summary["mission_status_counts"]["draft"] == 1
     assert {k["mission_name"] for k in summary["kpis"]} == {"Misi A"}  # hanya misi berjalan/dijeda
     assert summary["scope"]["mission_id"] is None

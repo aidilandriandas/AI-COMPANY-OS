@@ -144,6 +144,36 @@ berisi `manager_review_required` (selalu `true`, `manager_review_locked: true`),
 (selalu `false`), `publishing_enabled`, `auto_upload_after_approval`, `approval_expiry_days`, `kill_switch`,
 `autonomy_mode`.
 
+## Company: Agent Template, AI Employee, Mission Plan, Task, AI Office (Phase 5)
+
+Baca = `missions:read` (manager, operator, viewer); ubah = `missions:manage` (manager). Semua pemeriksaan
+juga di service: aktor `agent`/`system` selalu ditolak (403 + audit).
+
+| Method | Path | Keterangan |
+|---|---|---|
+| GET | `/api/v1/tools` | Katalog tool (key, risiko, fase aktif) |
+| GET/POST | `/api/v1/agent-templates` | Daftar (`used_by`) / buat template kustom. Tool tak dikenal → `422` (`unknown_tools`); rahasia → `422` |
+| GET/PUT/DELETE | `/api/v1/agent-templates/{id}` | Template bawaan tidak bisa diubah/dihapus (`409`); hapus hanya bila tidak dipakai |
+| POST | `/api/v1/agent-templates/{id}/duplicate` | `{"key"?}` → salinan kustom (`<key>-custom`) |
+| GET | `/api/v1/agent-templates/{id}/export?format=yaml\|json` | Unduhan (`Content-Disposition`), format `aicos.agent-template/v1` |
+| POST | `/api/v1/agent-templates/import` | `{"content", "key"?}`; key bentrok → `409` |
+| GET | `/api/v1/mission-templates/{key}/export?format=` | Format `aicos.mission-template/v1` (termasuk `workflow`) |
+| POST | `/api/v1/mission-templates/import` | `{"content", "key"?}` → template misi kustom |
+| GET | `/api/v1/employees?mission_id=&include_executive=&include_disabled=` | Employee + `provider_state` (`MOCK`), `open_tasks`, `brain_note_exists` |
+| POST | `/api/v1/employees` | `{"mission_id", "template_key", "department_name"?, "name"?}` → rekrut + catatan `02-agents/<kode>.md` |
+| GET/PUT | `/api/v1/employees/{id}` | Ubah profil; `provider` selain `mock` → `422` (`supported`) |
+| POST | `/api/v1/employees/{id}/enabled` | `{"enabled"}`; Executive Layer → `409`; nonaktif melepas tugas terbuka |
+| POST | `/api/v1/employees/{id}/brain-note` | Tulis catatan Brain bila belum ada → `created`/`existing` |
+| GET/POST | `/api/v1/missions/{id}/plans` | Riwayat / AI CEO (MOCK) menyusun rencana. Misi paused/completed/archived atau diblokir policy → `409` |
+| PUT | `/api/v1/plans/{id}` | Edit rencana `proposed`: `{"summary", "departments": [{"name", "employees": [{"template_key"}]}], "initial_tasks": [...]}` |
+| POST | `/api/v1/plans/{id}/approve` | `{"note"?}` → `{"plan", "hired", "tasks_created", "mission_status"}` |
+| POST | `/api/v1/plans/{id}/reject` | `{"note"?}` → misi kembali `draft` |
+| GET/POST | `/api/v1/missions/{id}/tasks` | Daftar / buat tugas. Risiko > batas employee → `422`; employee misi lain → `422` |
+| GET | `/api/v1/tasks?assignee_id=` | Tugas per employee |
+| POST | `/api/v1/tasks/{id}/assign` | `{"assignee_id" \| null}` (hanya `todo`/`assigned`) |
+| POST | `/api/v1/tasks/{id}/cancel` | Batalkan tugas terbuka |
+| GET | `/api/v1/office?mission_id=` | Lantai/ruangan/meja + status nyata; `enabled=false` bila `OFFICE_ENABLED=false` |
+
 ## CLI administrasi
 
 ```bash

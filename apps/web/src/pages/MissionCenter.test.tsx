@@ -47,9 +47,9 @@ const templates: MissionTemplate[] = [
   {
     key: "content-factory", name: "Content Factory", description: "Video faceless 9:16.", goal_template: "Produksi video tentang <topik>.",
     default_kpis: [{ name: "Video lolos QC", target_value: 5, unit: "video", period: "daily" }],
-    departments: [{ name: "Research", roles: ["Trend Researcher"] }], is_builtin: true, version: 1,
+    departments: [{ name: "Research", roles: ["Trend Researcher"] }], workflow: [], is_builtin: true, version: 1,
   },
-  { key: "blank", name: "Blank Mission", description: "Misi kosong.", goal_template: "", default_kpis: [], departments: [], is_builtin: true, version: 1 },
+  { key: "blank", name: "Blank Mission", description: "Misi kosong.", goal_template: "", default_kpis: [], departments: [], workflow: [], is_builtin: true, version: 1 },
 ];
 
 function level(code: LevelPolicy["code"], mode: LevelPolicy["effective_mode"], locked = false): LevelPolicy {
@@ -103,6 +103,9 @@ function baseRoutes(overrides: Record<string, Handler> = {}): Record<string, Han
     "GET /api/v1/mission-templates": () => json(200, templates),
     "GET /api/v1/action-requests": () => json(200, []),
     "GET /api/v1/policy": () => json(200, policy),
+    "GET /api/v1/missions/m1/plans": () => json(200, []),
+    "GET /api/v1/missions/m1/tasks": () => json(200, []),
+    "GET /api/v1/employees": () => json(200, []),
     "GET /api/v1/health": () =>
       json(200, { status: "ok", app: "AI_COMPANY_OS", version: "0.4.0", environment: "test", phase: 4, checked_at: "2026-12-09T00:00:00Z", components: {} }),
     "GET /api/v1/dashboard/summary": (_init, url) => json(200, summaryFor(new URL(url, "http://x").searchParams.get("mission_id"))),

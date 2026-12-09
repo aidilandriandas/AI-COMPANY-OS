@@ -135,6 +135,17 @@ kebenaran; tabel dibuat bersama Memory Inbox UI) dan `memory_access_logs` (penul
 
 Seed: permission `missions:read` untuk manager, operator, viewer.
 
+## Tabel Company & Tasks (Phase 5, migrasi `0005_employees`)
+
+| Tabel | Isi | Catatan |
+|---|---|---|
+| `departments` | `mission_id` (NULL = Executive, CASCADE), `key`, nama, urutan | `UNIQUE NULLS NOT DISTINCT (mission_id, key)` |
+| `agent_templates` | `key` unik, jabatan, departemen, deskripsi, `system_prompt`, `skills`/`tools` JSONB, `max_risk_level` (CHECK), `is_builtin`, `version` | Bawaan disinkronkan dari kode saat start |
+| `ai_employees` | `code` unik (CHECK format), nama, jabatan, `mission_id`, `department_id`/`template_id` (SET NULL), `executive_role` (ceo/operations/brain_keeper), prompt, skills, tools, `max_risk_level`, `provider`/`model`, `status` (CHECK 6 status), `status_message`, `brain_path`, `disabled_at` | CHECK eksekutif tanpa misi; unique parsial satu orang per `executive_role`; index misi & status |
+| `mission_plans` | `mission_id` (CASCADE), `version` (unik per misi), `status` proposed/approved/rejected/superseded, ringkasan, `plan` JSONB, penulis, provider/model, `context_snapshot_id`, `edited_by`, `decided_by`/`decided_at`/catatan | |
+| `tasks` | misi, judul, deskripsi, `status` (CHECK 7 status), prioritas 1–5, `risk_level`, `assignee_id` (SET NULL), tahap, pembuat, `brain_path`, `due_at`, `completed_at` | Index misi, assignee, status |
+| `mission_templates.workflow` | JSONB tahap workflow | Kolom baru |
+
 ## Konvensi
 
 - UUID primary key, `created_at`/`updated_at` timestamptz, foreign key + index eksplisit, constraint `CHECK`.
@@ -144,5 +155,5 @@ Seed: permission `missions:read` untuk manager, operator, viewer.
 
 ## Rencana tabel berikutnya
 
-Tabel domain lain (ai_employees, artifacts, approvals, publishing, dll.) dibuat pada fase
+Tabel domain lain (jobs, artifacts, approvals, publishing, dll.) dibuat pada fase
 yang membangun fiturnya — lihat [MASTER_PROMPT.md](MASTER_PROMPT.md) Bagian 8.

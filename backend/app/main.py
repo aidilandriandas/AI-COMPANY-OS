@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 from backend.app.api.admin_routes import router as admin_router
 from backend.app.api.auth_routes import router as auth_router
 from backend.app.api.brain_routes import router as brain_router
+from backend.app.api.company_routes import router as company_router
 from backend.app.api.mission_routes import router as mission_router
 from backend.app.api.routes import router
 from backend.app.core.config import APP_VERSION, get_settings
@@ -91,13 +92,21 @@ def create_app() -> FastAPI:
             logger.exception("Gagal menyiapkan Git vault Brain")
         try:
             from backend.app.database.session import get_session_factory
+            from backend.app.services.agent_templates import sync_builtin_agent_templates
+            from backend.app.services.employees import ensure_executive_layer
             from backend.app.services.mission_templates import sync_builtin_templates
 
             with get_session_factory()() as db:
                 if sync_builtin_templates(db):
                     logger.info("Template misi bawaan disinkronkan")
+                if sync_builtin_agent_templates(db):
+                    logger.info("Agent template bawaan disinkronkan")
+                if ensure_executive_layer(db):
+                    logger.info("Executive Layer (AI CEO, Operations Manager, Brain Keeper) dibuat")
         except Exception:  # noqa: BLE001 — database belum siap tidak boleh menghentikan start
-            logger.warning("Gagal menyinkronkan template misi (database belum siap?)", exc_info=True)
+            logger.warning(
+                "Gagal menyinkronkan template/Executive Layer (database belum siap?)", exc_info=True
+            )
         sync_task = None
         if settings.app_env != "test":
             sync_task = asyncio.create_task(_brain_sync_loop(settings))
@@ -172,6 +181,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_router)
     app.include_router(brain_router)
     app.include_router(mission_router)
+    app.include_router(company_router)
     return app
 
 

@@ -1,8 +1,9 @@
 """Template misi bawaan (MASTER PROMPT §1 & §4.6).
 
 Template adalah DATA, bukan hardcode alur: disinkronkan ke tabel `mission_templates` saat backend
-start (upsert per `key`). Daftar departemen/role di sini baru deskripsi; AI Employee dan workflow
-dibuat dari template mulai Phase 5–6.
+start (upsert per `key`, naikkan `version` untuk memperbarui). Daftar departemen/role dipakai AI CEO
+(Phase 5) untuk menyusun Mission Plan; `workflow` berasal dari `ai_engine/workflows/builtin.py` dan
+dijalankan runtime Phase 6. Template dapat diekspor/impor sebagai YAML/JSON.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ai_engine.workflows.builtin import BUILTIN_WORKFLOWS
 from backend.app.models import MissionTemplate
 
 logger = logging.getLogger(__name__)
@@ -21,7 +23,7 @@ BUILTIN_TEMPLATES: list[dict[str, Any]] = [
     {
         "key": "content-factory",
         "name": "Content Factory",
-        "version": 1,
+        "version": 2,
         "description": (
             "Konten video faceless 9:16 untuk YouTube Shorts, TikTok, Instagram Reels, dan Facebook Reels. "
             "Upload otomatis HANYA setelah direview & di-approve Manager."
@@ -52,7 +54,7 @@ BUILTIN_TEMPLATES: list[dict[str, Any]] = [
     {
         "key": "startup-builder",
         "name": "Startup Builder",
-        "version": 1,
+        "version": 2,
         "description": "Riset ide, validasi, business plan, PRD, MVP, dan landing page.",
         "goal_template": (
             "Riset dan validasi ide startup di bidang <bidang>, lalu bangun MVP dan landing page."
@@ -71,7 +73,7 @@ BUILTIN_TEMPLATES: list[dict[str, Any]] = [
     {
         "key": "website-growth",
         "name": "Website + Growth",
-        "version": 1,
+        "version": 2,
         "description": "Bangun website, deploy (dengan approval R3), SEO, konten blog, promosi media sosial.",
         "goal_template": (
             "Bangun website tentang <topik>, isi <jumlah> artikel, lalu promosikan di media sosial."
@@ -89,15 +91,17 @@ BUILTIN_TEMPLATES: list[dict[str, Any]] = [
     {
         "key": "blank",
         "name": "Blank Mission",
-        "version": 1,
-        "description": (
-            "Misi kosong: Manager menulis tujuan, AI CEO menyusun rencana organisasinya (Phase 5)."
-        ),
+        "version": 2,
+        "description": ("Misi kosong: Manager menulis tujuan, AI CEO menyusun rencana organisasinya."),
         "goal_template": "",
         "default_kpis": [],
         "departments": [],
     },
 ]
+
+
+for _template in BUILTIN_TEMPLATES:
+    _template["workflow"] = BUILTIN_WORKFLOWS[_template["key"]]
 
 
 def sync_builtin_templates(db: Session) -> int:

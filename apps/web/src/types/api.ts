@@ -151,8 +151,17 @@ export interface MissionTemplate {
   goal_template: string;
   default_kpis: KpiInput[];
   departments: { name: string; roles: string[] }[];
+  workflow: WorkflowStage[];
   is_builtin: boolean;
   version: number;
+}
+
+export interface WorkflowStage {
+  key: string;
+  name: string;
+  roles: string[];
+  risk_level: RiskLevel;
+  note: string;
 }
 
 export interface LevelPolicy {
@@ -495,4 +504,213 @@ export interface BrainContext {
     items: { path: string; title: string; trust: string; tokens: number; truncated: boolean; reason: string }[];
   }[];
   omitted: { path: string; reason: string }[];
+}
+
+// ---------------------------------------------------------------- Phase 5: Company
+
+export type EmployeeStatus = "active" | "idle" | "working" | "waiting" | "error" | "disabled";
+export type TaskStatus = "todo" | "assigned" | "in_progress" | "waiting" | "done" | "failed" | "cancelled";
+export type PlanStatus = "proposed" | "approved" | "rejected" | "superseded";
+
+export interface ToolInfo {
+  key: string;
+  name: string;
+  description: string;
+  risk_level: RiskLevel;
+  available_phase: number;
+}
+
+export interface AgentTemplateInput {
+  title: string;
+  department: string;
+  description: string;
+  system_prompt: string;
+  skills: string[];
+  tools: string[];
+  max_risk_level: RiskLevel;
+}
+
+export interface AgentTemplate extends AgentTemplateInput {
+  id: string;
+  key: string;
+  is_builtin: boolean;
+  version: number;
+  used_by: number;
+}
+
+export interface Employee {
+  id: string;
+  code: string;
+  name: string;
+  title: string;
+  mission_id: string | null;
+  mission_slug: string | null;
+  mission_name: string | null;
+  department_id: string | null;
+  department_name: string | null;
+  template_key: string | null;
+  executive_role: "ceo" | "operations" | "brain_keeper" | null;
+  description: string;
+  system_prompt: string;
+  skills: string[];
+  tools: string[];
+  max_risk_level: RiskLevel;
+  provider: string;
+  model: string;
+  provider_state: string;
+  status: EmployeeStatus;
+  status_message: string;
+  brain_path: string;
+  brain_note_exists: boolean;
+  open_tasks: number;
+  disabled_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EmployeeProfileInput {
+  name: string;
+  title: string;
+  description: string;
+  system_prompt: string;
+  skills: string[];
+  tools: string[];
+  max_risk_level: RiskLevel;
+  provider: string;
+  model: string;
+}
+
+export interface Task {
+  id: string;
+  mission_id: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: number;
+  risk_level: RiskLevel;
+  stage: string;
+  assignee_id: string | null;
+  assignee_name: string | null;
+  assignee_title: string | null;
+  created_by_type: string;
+  created_by_label: string;
+  brain_path: string;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+}
+
+export interface TaskInput {
+  title: string;
+  description?: string;
+  priority?: number;
+  risk_level?: RiskLevel;
+  stage?: string;
+  assignee_id?: string | null;
+}
+
+export interface PlanEmployee {
+  template_key: string;
+  title: string;
+  max_risk_level: RiskLevel;
+}
+
+export interface PlanTask {
+  title: string;
+  role: string | null;
+  stage: string;
+  risk_level: RiskLevel;
+  priority: number;
+  description: string;
+}
+
+export interface PlanContent {
+  mock: boolean;
+  basis: "template" | "goal_keywords";
+  provider: string;
+  model: string;
+  summary: string;
+  goal: string;
+  template: string | null;
+  departments: { name: string; employees: PlanEmployee[] }[];
+  workflow: WorkflowStage[];
+  tools: string[];
+  estimated_cost: { currency: string; per_day: number; per_month: number; basis: string };
+  risks: string[];
+  approvals_required: { stage: string; name: string; risk_level: RiskLevel; mode: string }[];
+  initial_tasks: PlanTask[];
+  context: { snapshot_id: string | null; notes: string[]; tokens: number };
+  edited?: boolean;
+}
+
+export interface MissionPlan {
+  id: string;
+  mission_id: string;
+  version: number;
+  status: PlanStatus;
+  summary: string;
+  plan: PlanContent;
+  author_label: string;
+  provider: string;
+  model: string;
+  is_mock: boolean;
+  context_snapshot_id: string | null;
+  edited: boolean;
+  decided_at: string | null;
+  decision_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlanUpdate {
+  summary: string;
+  departments: { name: string; employees: { template_key: string }[] }[];
+  initial_tasks: PlanTask[];
+}
+
+export interface PlanApproved {
+  plan: MissionPlan;
+  hired: Employee[];
+  tasks_created: number;
+  mission_status: MissionStatus;
+}
+
+export interface OfficeEmployee {
+  id: string;
+  code: string;
+  name: string;
+  title: string;
+  status: EmployeeStatus;
+  status_message: string;
+  executive_role: string | null;
+  open_tasks: number;
+  current_task: string | null;
+  provider: string;
+}
+
+export interface OfficeRoom {
+  key: string;
+  name: string;
+  department_id: string | null;
+  employees: OfficeEmployee[];
+}
+
+export interface OfficeFloor {
+  key: string;
+  name: string;
+  level: number;
+  mission_id: string | null;
+  mission_slug: string | null;
+  mission_status: MissionStatus | null;
+  kill_switch: boolean;
+  rooms: OfficeRoom[];
+}
+
+export interface OfficeView {
+  enabled: boolean;
+  realtime: boolean;
+  poll_seconds: number;
+  kill_switch_active: boolean;
+  floors: OfficeFloor[];
+  generated_at: string;
 }

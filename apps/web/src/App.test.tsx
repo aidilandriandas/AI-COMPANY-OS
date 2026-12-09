@@ -175,8 +175,10 @@ describe("Autentikasi & dashboard", () => {
     mockBackend(dashboardRoutes);
     renderAt("/");
     await screen.findByTestId("metric-missions");
-    expect(screen.getByTestId("nav-office")).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByTestId("nav-office")).toHaveTextContent("Phase 5");
+    expect(screen.getByTestId("nav-production")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("nav-production")).toHaveTextContent("Phase 6");
+    expect(screen.getByTestId("nav-office").tagName).toBe("A");
+    expect(screen.getByTestId("nav-employees").tagName).toBe("A");
     expect(screen.getByTestId("nav-audit").tagName).toBe("A");
     expect(screen.getByTestId("nav-dashboard")).toHaveAttribute("aria-current", "page");
   });

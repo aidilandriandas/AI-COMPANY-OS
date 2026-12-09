@@ -7,10 +7,10 @@ Setiap fase baru dimulai **setelah disetujui Manager**. Rincian setiap fase: [MA
 | 1 | Project Foundation: monorepo, FastAPI, React, PostgreSQL+pgvector, Redis, Docker Compose, env, logging, health check, vault Brain kosong, dashboard awal, tes, dokumentasi | ✅ Selesai |
 | 2 | Database & Authentication: model, migrasi, login Manager, JWT/session, RBAC, audit log + dukungan Linux | ✅ Selesai |
 | 3 | Brain Core: baca/tulis vault, frontmatter, wikilink, indeks full-text + embedding (mock), Git versioning, secret scanner, Context Builder, Brain Explorer v1 | ✅ Selesai |
-| 4 | Manager Dashboard & Mission Core: navigasi, Mission Switcher, Mission Center, Settings, Policy Engine dasar, Kill Switch | ✅ Selesai (menunggu persetujuan) |
-| 5 | AI Employee & Template System, Mission Builder, AI Office v1 | ⏳ |
+| 4 | Manager Dashboard & Mission Core: navigasi, Mission Switcher, Mission Center, Settings, Policy Engine dasar, Kill Switch | ✅ Selesai |
+| 5 | AI Employee & Template System, Mission Builder, AI Office v1 | ✅ Selesai (menunggu persetujuan) |
 | 6 | AI Orchestration (LangGraph, checkpoint, handoff, queue, retry), event real-time, AI Office v2 | ⏳ |
-| 7 | Mission Content Factory: research, creative, voice, visual, subtitle, FFmpeg, QC | ⏳ |
+| 7 | Mission Content Factory: research, creative, voice, visual, subtitle, FFmpeg, QC + **Video Library** (lihat di bawah) | ⏳ |
 | 8 | Approval & Publishing: Review Package, approval terikat hash, auto upload setelah approval, OAuth, Manual Publishing Mode | ⏳ |
 | 9 | Mission Startup Builder & Website + Growth | ⏳ |
 | 10 | Analytics, Brain Explorer lanjutan, AI Office v3, budget, Tauri + installer Windows & paket Linux (.deb/AppImage), monitoring, backup | ⏳ |
@@ -62,3 +62,32 @@ Ditunda ke Phase 10 sesuai roadmap: Graph View, Ask the Brain, Agent Mind View, 
 - Tes: 146 tes backend, 28 tes frontend, 4 tes E2E.
 
 Ditunda: penegakan budget otomatis (Phase 10), Mission Builder AI CEO & ekspor/impor template (Phase 5), notifikasi (Phase 6/8), kredensial provider terenkripsi dari dashboard (bersama integrasi provider nyata).
+
+## Hasil Phase 5
+
+- Database (migrasi `0005`): `departments`, `agent_templates`, `ai_employees`, `mission_plans`, `tasks`, kolom `mission_templates.workflow`.
+- Agent Template Library: 35 template bawaan (data di `ai_engine/agent_templates/builtin.py`), katalog tool (`ai_engine/tools/catalog.py`), buat/duplikat/ubah/hapus template kustom (bawaan dilindungi), ekspor/impor YAML & JSON untuk template agent **dan** template misi.
+- Executive Layer otomatis: AI CEO, AI Operations Manager, AI Brain Keeper (tidak bisa dinonaktifkan).
+- AI Employees: rekrut dari template, ubah profil (prompt, skill, tools, risiko maks., provider/model — saat ini hanya `mock`), aktif/nonaktif (tugas terbuka dilepas), memori Brain `02-agents/<kode>.md` ditulis atas nama Manager.
+- Mission Builder: AI CEO (**planner MOCK**, tanpa LLM) membaca Brain (context snapshot tercatat) + template + Policy Engine → rencana berisi departemen, employee, workflow, tools, estimasi biaya (0, MOCK), risiko, tindakan yang butuh approval, tugas awal. Manager mengedit → approve (rekrut + tugas + `plan.md` di Brain + misi Berjalan) atau tolak (kembali Draft). Agent tidak pernah bisa approve.
+- Tasks: buat/tugaskan/batalkan; risiko tugas tidak boleh melebihi batas employee; employee lain misi ditolak. Eksekusi di Phase 6.
+- AI Office v1 + List View + panel detail, Employee Center, metrik dashboard `AI Employees` nyata, antrean keputusan menghitung Mission Plan yang menunggu.
+- Tes: 162 tes backend, 34 tes frontend, 5 tes E2E.
+
+Ditunda: runtime agent & status "Bekerja" nyata, WebSocket (Phase 6), planner berbasis LLM & estimasi biaya riil (Phase 10).
+
+## Permintaan Manager untuk Phase 7 (dicatat di Phase 5)
+
+> "Jangan lupa tempat hasil videonya supaya bisa saya lihat. Trus bikin script sendiri, edit sendiri, suara sendiri dll."
+
+Rencana Phase 7 (Content Factory) memenuhi ini:
+
+1. **Tempat hasil video** — halaman **Content & Asset Library** dengan pemutar video di aplikasi (9:16),
+   daftar per misi, status QC, unduh. File disimpan lokal di `storage/videos/<misi>/` (plus `audio/`, `images/`,
+   `subtitles/`) dan dicatat di database; Review Package Phase 8 memakai file yang sama.
+2. **Naskah sendiri** — AI Scriptwriter + Hook Specialist menulis naskah dari riset & fakta (Brain), dicek Fact Checker.
+3. **Suara sendiri** — Voice Artist memakai TTS. Default: provider lokal/gratis yang berjalan di komputer
+   sendiri (mis. Piper/eSpeak bila terpasang) atau MOCK berlabel jelas; provider berbayar opsional lewat Policy (R2).
+4. **Edit sendiri** — Video Editor merender dengan **FFmpeg** di worker: visual + voice over + subtitle terbakar,
+   MP4 H.264/AAC 1080×1920 30 fps 30–60 detik, lalu Technical QA (ffprobe) & QC skor ≥ 85.
+5. Tidak ada upload tanpa review & approval Manager (tetap terkunci).

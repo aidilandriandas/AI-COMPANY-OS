@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { MissionPlanPanel } from "../components/company/MissionPlanPanel";
+import { TaskBoard } from "../components/company/TaskBoard";
 import { ActionQueue } from "../components/missions/ActionQueue";
 import { KpiProgress, formatNumber } from "../components/missions/Charts";
 import { MissionForm } from "../components/missions/MissionForm";
@@ -163,7 +165,8 @@ function MissionDetail({ mission, onChange }: { mission: Mission; onChange: (m: 
         <p className="mt-3 whitespace-pre-wrap text-sm text-slate-300">{mission.goal}</p>
         {mission.status === "running" && (
           <p className="mt-2 text-xs text-slate-500">
-            Status “Berjalan” menandai misi aktif. AI Employees &amp; workflow yang mengerjakannya dibangun di Phase 5–6.
+            Status “Berjalan” menandai misi aktif. AI Employee sudah dapat direkrut &amp; ditugaskan; eksekusi tugas oleh agent
+            (workflow runtime) dibangun di Phase 6.
           </p>
         )}
         <dl className="mt-3 grid grid-cols-2 gap-y-1 text-sm sm:grid-cols-4">
@@ -179,6 +182,16 @@ function MissionDetail({ mission, onChange }: { mission: Mission; onChange: (m: 
           </dd>
         </dl>
       </Card>
+
+      <MissionPlanPanel
+        mission={mission}
+        onMissionChange={(m) => {
+          onChange(m);
+          setQueueKey((k) => k + 1);
+        }}
+      />
+
+      <TaskBoard mission={mission} refreshKey={queueKey} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="KPI">

@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import CURRENT_PHASE, Settings
-from backend.app.models import ActionRequest, Mission
+from backend.app.models import ActionRequest, AiEmployee, Mission, MissionPlan
 from backend.app.models.mission import MISSION_STATUSES
 from backend.app.schemas.dashboard import (
     DashboardScope,
@@ -25,7 +25,6 @@ from backend.app.services.policy import KILL_SWITCH_LEVELS, kill_switch_state
 from backend.app.services.runtime_settings import effective_settings
 
 _PENDING_METRICS: tuple[tuple[str, str, int, str], ...] = (
-    ("ai_employees", "AI Employees", 5, "Employee Center & Agent Template dibangun di Phase 5."),
     ("production_jobs", "Production Jobs", 6, "Antrean & orchestration dibangun di Phase 6."),
     ("cost_today", "Biaya Hari Ini", 10, "Pencatatan biaya & Budget Engine dibangun di Phase 10."),
 )
@@ -53,6 +52,22 @@ def build_dashboard_summary(
     )
     pending = {mission_id: count for mission_id, count in db.execute(pending_stmt)}
     pending_total = pending.get(mission.id, 0) if mission else sum(pending.values())
+    plans_stmt = (
+        select(func.count())
+        .select_from(MissionPlan)
+        .join(Mission, Mission.id == MissionPlan.mission_id)
+        .where(MissionPlan.status == "proposed", Mission.status != "archived")
+    )
+    if mission:
+        plans_stmt = plans_stmt.where(MissionPlan.mission_id == mission.id)
+    plans_waiting = db.scalar(plans_stmt) or 0
+
+    employee_stmt = select(func.count()).select_from(AiEmployee).where(AiEmployee.status != "disabled")
+    if mission:
+        employee_stmt = employee_stmt.where(
+            (AiEmployee.mission_id == mission.id) | AiEmployee.executive_role.is_not(None)
+        )
+    employee_total = db.scalar(employee_stmt) or 0
 
     active = sum(c for s, c in status_counts.items() if s != "archived")
     metrics = [
@@ -67,9 +82,19 @@ def build_dashboard_summary(
         Metric(
             key="approval_queue",
             label="Menunggu Keputusan",
-            value=pending_total,
+            value=pending_total + plans_waiting,
             available=True,
-            note="Tindakan R2–R5 yang menunggu Manager. Review konten upload: Approval Center (Phase 8).",
+            note=(
+                f"{pending_total} tindakan R2–R5 + {plans_waiting} Mission Plan menunggu Manager. "
+                "Review konten upload: Approval Center (Phase 8)."
+            ),
+        ),
+        Metric(
+            key="ai_employees",
+            label="AI Employees",
+            value=employee_total,
+            available=True,
+            note="Employee aktif (tidak nonaktif), termasuk Executive Layer. Eksekusi kerja: Phase 6.",
         ),
     ] + [
         Metric(key=key, label=label, value=None, available=False, available_in_phase=phase, note=note)

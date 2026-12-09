@@ -38,6 +38,8 @@ class MissionTemplate(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     goal_template: Mapped[str] = mapped_column(Text, nullable=False, default="")
     default_kpis: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     departments: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    #: Definisi workflow (tahap → agent template + tingkat risiko). Dijalankan runtime Phase 6.
+    workflow: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     is_builtin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 

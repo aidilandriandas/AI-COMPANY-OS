@@ -25,9 +25,9 @@ draft ──start──▶ running ──pause──▶ paused ──start──
   └──archive──▶ archived            paused ──complete/archive──▶ …
 ```
 
-`planning` dan `waiting_approval` disiapkan untuk Mission Builder (Phase 5): AI CEO menyusun rencana, Manager
-menyetujui. Misi `running` harus dijeda dulu sebelum diarsipkan. Misi diarsipkan tidak dapat diubah dan tidak
-pernah dihapus permanen. Di Phase 4, status `running` belum menjalankan agent apa pun (orchestration Phase 6).
+`waiting_approval` diisi Mission Builder (Phase 5): AI CEO menyusun rencana, Manager menyetujui
+(→ `running`) atau menolak (→ `draft`). Misi `running` harus dijeda dulu sebelum diarsipkan. Misi diarsipkan tidak dapat diubah dan tidak
+pernah dihapus permanen. Status `running` belum menjalankan agent apa pun sampai orchestration Phase 6.
 
 ## Template bawaan
 
@@ -42,10 +42,34 @@ Didefinisikan sebagai data di `backend/app/services/mission_templates.py` dan di
 | `blank` | Blank Mission | — |
 
 Template mengisi nilai awal form (nama, tujuan dengan `<placeholder>` yang wajib diganti, KPI); semuanya
-dapat diubah Manager. Daftar departemen/role di template baru deskripsi — AI Employee dibuat di Phase 5.
+dapat diubah Manager. Departemen/role (`ai_engine/agent_templates/builtin.py` → `MISSION_TEMPLATE_ROLES`) dan
+`workflow` (`ai_engine/workflows/builtin.py`) dipakai AI CEO untuk menyusun Mission Plan.
 
 ## Menambah template bawaan
 
 1. Tambahkan dict baru di `BUILTIN_TEMPLATES` (`key` unik huruf kecil-tanda hubung).
 2. Restart backend — template tersinkron otomatis.
 3. Tambahkan tes bila template punya aturan khusus.
+
+## Workflow per template
+
+Setiap tahap: `key`, `name`, `roles` (agent template key), `risk_level`, `note`. Content Factory:
+research (R0) → fact-check (R0) → script → voice (R2) → visual (R2) → subtitle → edit (FFmpeg) → QC →
+metadata → **review Manager (R3, wajib)** → publish (R3) → analytics (R0). Runtime-nya dibangun di Phase 6.
+
+## Mission Builder (Phase 5)
+
+1. Manager membuat misi (Draft) lalu klik **Minta AI CEO menyusun rencana**.
+2. AI CEO (planner **MOCK**, `ai_engine/agents/planner.py`) memakai template (atau kata kunci tujuan untuk
+   Blank Mission), konteks Brain, dan matriks policy → rencana v1. Misi menjadi *Menunggu Approval*.
+3. Manager boleh mengubah departemen, employee, dan tugas awal; validasi: template harus ada, risiko tugas ≤
+   risiko maks. peran, tidak ada rahasia.
+4. **Approve** → employee direkrut (memori `02-agents/<kode>.md`), tugas dibuat (`01-missions/<slug>/tasks/`),
+   `01-missions/<slug>/plan.md` ditulis, misi *Berjalan*. **Tolak** → kembali Draft. Rencana ulang untuk misi
+   yang sudah berjalan hanya menambah employee yang belum ada.
+
+## Ekspor / impor
+
+Di Employee Center → Agent Template Library: tombol YAML/JSON per template, dan kotak Import (file atau tempel).
+Format: `aicos.mission-template/v1` dan `aicos.agent-template/v1`. Import selalu membuat template **kustom**
+baru (key bentrok → 409; isi key baru), divalidasi (tingkat risiko, periode KPI, ukuran, rahasia).

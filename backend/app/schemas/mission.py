@@ -115,6 +115,7 @@ class MissionTemplateOut(BaseModel):
     goal_template: str
     default_kpis: list[TemplateKpi]
     departments: list[TemplateDepartment]
+    workflow: list[dict[str, Any]] = Field(default_factory=list)
     is_builtin: bool
     version: int
 

@@ -1,5 +1,16 @@
 import { useAuthStore } from "../stores/authStore";
 import type {
+  AgentTemplate,
+  AgentTemplateInput,
+  Employee,
+  EmployeeProfileInput,
+  MissionPlan,
+  OfficeView,
+  PlanApproved,
+  PlanUpdate,
+  Task,
+  TaskInput,
+  ToolInfo,
   ActionRequestRecord,
   ActionStatus,
   AuditLogPage,
@@ -128,6 +139,16 @@ export function refreshSession(): Promise<boolean> {
   return refreshInFlight;
 }
 
+/** Unduhan teks (ekspor YAML/JSON) dengan autentikasi yang sama. */
+async function requestText(path: string): Promise<{ text: string; filename: string }> {
+  let response = await rawRequest(path, {});
+  if (response.status === 401 && (await refreshSession())) response = await rawRequest(path, {});
+  if (!response.ok) throw await toApiError(response);
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "export.txt";
+  return { text: await response.text(), filename };
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { auth = true, retryOn401 = true } = options;
   let response = await rawRequest(path, options);
@@ -216,6 +237,73 @@ export const api = {
     update: (values: Record<string, number | null>, reset: string[] = []) =>
       request<SettingsView>("/api/v1/settings", { method: "PATCH", body: { values, reset } }),
   },
+
+  tools: () => request<ToolInfo[]>("/api/v1/tools"),
+
+  agentTemplates: {
+    list: () => request<AgentTemplate[]>("/api/v1/agent-templates"),
+    create: (body: AgentTemplateInput & { key: string }) =>
+      request<AgentTemplate>("/api/v1/agent-templates", { method: "POST", body }),
+    update: (id: string, body: AgentTemplateInput) =>
+      request<AgentTemplate>(`/api/v1/agent-templates/${id}`, { method: "PUT", body }),
+    duplicate: (id: string, key?: string) =>
+      request<AgentTemplate>(`/api/v1/agent-templates/${id}/duplicate`, { method: "POST", body: { key: key || null } }),
+    remove: (id: string) => request<void>(`/api/v1/agent-templates/${id}`, { method: "DELETE" }),
+    export: (id: string, format: "yaml" | "json") =>
+      requestText(`/api/v1/agent-templates/${id}/export?${queryString({ format })}`),
+    import: (content: string, key?: string) =>
+      request<AgentTemplate>("/api/v1/agent-templates/import", { method: "POST", body: { content, key: key || null } }),
+  },
+
+  missionTemplates: {
+    export: (key: string, format: "yaml" | "json") =>
+      requestText(`/api/v1/mission-templates/${key}/export?${queryString({ format })}`),
+    import: (content: string, key?: string) =>
+      request<MissionTemplate>("/api/v1/mission-templates/import", { method: "POST", body: { content, key: key || null } }),
+  },
+
+  employees: {
+    list: (params: { mission_id?: string | null; include_executive?: boolean } = {}) =>
+      request<Employee[]>(
+        `/api/v1/employees?${queryString({
+          mission_id: params.mission_id,
+          include_executive: params.include_executive === false ? "false" : undefined,
+        })}`,
+      ),
+    get: (id: string) => request<Employee>(`/api/v1/employees/${id}`),
+    hire: (body: { mission_id: string; template_key: string; department_name?: string; name?: string }) =>
+      request<Employee>("/api/v1/employees", { method: "POST", body }),
+    update: (id: string, body: EmployeeProfileInput) =>
+      request<Employee>(`/api/v1/employees/${id}`, { method: "PUT", body }),
+    setEnabled: (id: string, enabled: boolean) =>
+      request<Employee>(`/api/v1/employees/${id}/enabled`, { method: "POST", body: { enabled } }),
+    writeBrainNote: (id: string) =>
+      request<{ brain_note: "created" | "existing" | "failed"; brain_path: string }>(
+        `/api/v1/employees/${id}/brain-note`,
+        { method: "POST" },
+      ),
+  },
+
+  plans: {
+    list: (missionId: string) => request<MissionPlan[]>(`/api/v1/missions/${missionId}/plans`),
+    generate: (missionId: string) => request<MissionPlan>(`/api/v1/missions/${missionId}/plans`, { method: "POST" }),
+    update: (id: string, body: PlanUpdate) => request<MissionPlan>(`/api/v1/plans/${id}`, { method: "PUT", body }),
+    approve: (id: string, note = "") =>
+      request<PlanApproved>(`/api/v1/plans/${id}/approve`, { method: "POST", body: { note } }),
+    reject: (id: string, note = "") => request<MissionPlan>(`/api/v1/plans/${id}/reject`, { method: "POST", body: { note } }),
+  },
+
+  tasks: {
+    list: (missionId: string) => request<Task[]>(`/api/v1/missions/${missionId}/tasks`),
+    byAssignee: (employeeId: string) => request<Task[]>(`/api/v1/tasks?${queryString({ assignee_id: employeeId })}`),
+    create: (missionId: string, body: TaskInput) =>
+      request<Task>(`/api/v1/missions/${missionId}/tasks`, { method: "POST", body }),
+    assign: (id: string, assigneeId: string | null) =>
+      request<Task>(`/api/v1/tasks/${id}/assign`, { method: "POST", body: { assignee_id: assigneeId } }),
+    cancel: (id: string) => request<Task>(`/api/v1/tasks/${id}/cancel`, { method: "POST" }),
+  },
+
+  office: (missionId?: string | null) => request<OfficeView>(`/api/v1/office?${queryString({ mission_id: missionId })}`),
 
   users: () => request<UserRecord[]>("/api/v1/users"),
   roles: () => request<RoleRecord[]>("/api/v1/roles"),

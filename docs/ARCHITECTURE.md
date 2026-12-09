@@ -81,6 +81,19 @@ Rincian: [POLICY_AND_AUTONOMY.md](POLICY_AND_AUTONOMY.md), [MISSION_TEMPLATES.md
 | API | `backend/app/api/mission_routes.py`, `/dashboard/summary` di `routes.py` |
 | UI | `apps/web/src/pages/MissionsPage.tsx`, `SettingsPage.tsx`, `DashboardPage.tsx`, `components/missions/`, `stores/missionStore.ts`, `stores/killSwitchStore.ts` |
 
+## Yang dibangun di Phase 5
+
+Rincian: [AI_OFFICE.md](AI_OFFICE.md), [MISSION_TEMPLATES.md](MISSION_TEMPLATES.md).
+
+| Komponen | Lokasi |
+|---|---|
+| Data agent, workflow, tool | `ai_engine/agent_templates/builtin.py`, `ai_engine/workflows/builtin.py`, `ai_engine/tools/catalog.py` |
+| AI CEO planner (MOCK) | `ai_engine/agents/planner.py` |
+| Layanan | `backend/app/services/agent_templates.py`, `employees.py`, `mission_plans.py`, `tasks.py`, `office.py`, `actors.py` |
+| Model & migrasi | `backend/app/models/company.py`, `0005_employees` |
+| API | `backend/app/api/company_routes.py` |
+| UI | `apps/web/src/pages/EmployeesPage.tsx`, `OfficePage.tsx`, `office/OfficeMap.tsx`, `components/company/` |
+
 ## Keputusan arsitektur (ADR singkat)
 
 1. **Backend dijalankan dari root repository** (`uvicorn backend.app.main:app`) agar paket `backend`,
@@ -132,3 +145,11 @@ Rincian: [POLICY_AND_AUTONOMY.md](POLICY_AND_AUTONOMY.md), [MISSION_TEMPLATES.md
 26. **Template misi sebagai data yang disinkronkan saat start** (upsert per `key` + `version`), bukan seed migrasi,
     agar template bawaan bisa diperbarui tanpa migrasi.
 27. **Mission Switcher disimpan di localStorage (ID misi saja)**: bukan data sensitif; token tetap hanya di memori.
+28. **Planner AI CEO dipisah sebagai fungsi murni di `ai_engine`** (input data → rencana JSON): versi MOCK
+    sekarang, versi LLM nanti memakai antarmuka yang sama; database & policy tetap di backend.
+29. **Approve rencana = transaksi DB dulu, catatan Brain sesudahnya**: `BrainService.write_note` meng-commit sesi,
+    jadi catatan ditulis setelah employee & tugas tersimpan; gagal tulis catatan tidak membatalkan approve (dicatat di audit).
+30. **Catatan Brain agent ditulis atas nama Manager**, bukan melonggarkan aturan sistem `_inbox`; executive yang
+    dibuat saat start mendapat catatannya saat approve pertama atau lewat tombol "Buat catatan Brain".
+31. **AI Office v1 = SVG statis + polling 10 detik**, tanpa canvas/game loop: ringan, aksesibel, dan jujur
+    (tidak ada gerakan tanpa status backend). Real-time di Phase 6.

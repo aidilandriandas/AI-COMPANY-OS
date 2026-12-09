@@ -16,6 +16,8 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   "/users": { title: "Users & Access", subtitle: "Akun manusia, role, dan hak akses (RBAC)" },
   "/brain": { title: "Brain Explorer", subtitle: "Otak permanen perusahaan — kompatibel Obsidian, tetap ada saat provider AI diganti" },
   "/audit": { title: "Audit Log", subtitle: "Catatan semua tindakan penting — tidak dapat diubah atau dihapus" },
+  "/employees": { title: "Employee Center", subtitle: "AI Employees, Executive Layer, dan Agent Template Library" },
+  "/office": { title: "AI Office", subtitle: "Kantor visual dari data misi — status nyata dari backend" },
   "/account": { title: "Akun Saya", subtitle: "Password dan sesi login" },
 };
 

@@ -13,9 +13,9 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { key: "dashboard", label: "Executive Dashboard", icon: "◧", phase: 1, path: "/", permission: "dashboard:read" },
   { key: "missions", label: "Mission Center", icon: "◎", phase: 4, path: "/missions", permission: "missions:read" },
-  { key: "employees", label: "Employee Center", icon: "◉", phase: 5 },
+  { key: "employees", label: "Employee Center", icon: "◉", phase: 5, path: "/employees", permission: "missions:read" },
   { key: "workflow", label: "Workflow Studio", icon: "⇄", phase: 6 },
-  { key: "office", label: "AI Office", icon: "▦", phase: 5 },
+  { key: "office", label: "AI Office", icon: "▦", phase: 5, path: "/office", permission: "missions:read" },
   { key: "production", label: "Production Monitor", icon: "▶", phase: 6 },
   { key: "brain", label: "Brain Explorer", icon: "✺", phase: 3, path: "/brain", permission: "brain:read" },
   { key: "library", label: "Content & Assets", icon: "▤", phase: 7 },

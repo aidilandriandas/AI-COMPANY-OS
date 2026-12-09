@@ -9,7 +9,7 @@
 4. Mock provider berlabel jelas `MOCK`; adapter yang belum dibuat tidak pernah dilaporkan sebagai terhubung.
 5. Database dan Redis hanya di-bind ke `127.0.0.1` dan tidak boleh diekspos ke internet.
 
-## Sudah diterapkan (Phase 1–4)
+## Sudah diterapkan (Phase 1–5)
 
 | Kontrol | Implementasi |
 |---|---|
@@ -19,6 +19,10 @@
 | CORS terbatas | Daftar origin eksplisit (`CORS_ORIGINS`) |
 | Port lokal saja | `docker-compose.yml` bind `127.0.0.1` |
 | Pesan error aman | Error tak tertangani → `500` generik + `request_id`, detail hanya di log |
+| AI Employee & Mission Plan | Merekrut, mengubah profil, approve/reject rencana, menugaskan hanya oleh manusia `missions:manage` (diperiksa di service; agent/sistem → 403 + audit). AI CEO tidak dapat meng-approve rencananya sendiri. Provider selain `mock` ditolak sampai adapter ada |
+| Profil & template agent | Prompt/skill/tugas/rencana/template impor dipindai secret scanner; tool hanya dari katalog; `max_risk_level` bukan izin (tetap lewat Policy Engine); risiko tugas ≤ batas employee |
+| Import YAML/JSON | `yaml.safe_load` (tanpa objek Python), maks 200 KB, skema & tingkat risiko divalidasi, selalu jadi template kustom (bawaan tidak bisa ditimpa) |
+| Brain identitas agent | `02-agents/<kode>.md`, `plan.md`, catatan tugas ditulis atas nama Manager (aktor manusia); aturan sistem "hanya `_inbox`" tidak dilonggarkan |
 | `.gitignore` | `.env`, `storage/`, `brain/`, `logs/` tidak di-commit |
 | `.env` | Rahasia acak dibuat skrip setup; di Linux/macOS izin file `600` |
 | Password | Argon2id; kebijakan min. 12 karakter, 3 jenis karakter, tidak memuat username/email; tidak pernah dicatat |
