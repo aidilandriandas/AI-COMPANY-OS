@@ -386,9 +386,16 @@ def reproduce(
     publishing.supersede_open(db, artifact, reason=f"Digantikan produksi ulang v{current.version + 1}.")
     if current.status in ("ready_for_review", "approved"):
         current.status = "superseded"
-    version = _create_version(
-        db, settings, actor, mission, artifact, current.version + 1, revision_note=note, context=context
-    )
+    if artifact.kind == "video":
+        version = _create_version(
+            db, settings, actor, mission, artifact, current.version + 1, revision_note=note, context=context
+        )
+    else:
+        from backend.app.services import projects  # impor lokal: projects mengimpor modul ini
+
+        version = projects.create_version(
+            db, settings, actor, mission, artifact, current.version + 1, revision_note=note, context=context
+        )
     artifact.current_version = version.version
     artifact.status = "producing"
     db.commit()
@@ -518,8 +525,11 @@ def list_artifacts(
     mission_id: uuid.UUID | None = None,
     status: str | None = None,
     include_archived: bool = False,
+    kinds: tuple[str, ...] | None = ("video",),
 ) -> list[Artifact]:
     query = select(Artifact).order_by(Artifact.created_at.desc())
+    if kinds:
+        query = query.where(Artifact.kind.in_(kinds))
     if mission_id:
         query = query.where(Artifact.mission_id == mission_id)
     if status:
@@ -536,8 +546,16 @@ def assets_of(db: Session, version_id: uuid.UUID) -> list[MediaAsset]:
 
 
 def version_tasks(db: Session, version_id: uuid.UUID) -> list[Task]:
+    from backend.app.services import projects  # impor lokal: projects mengimpor modul ini
+
     tasks = list(db.scalars(select(Task).where(Task.artifact_version_id == version_id)))
-    order = {k: i for i, k in enumerate(PRODUCTION_STAGES)}
+    kind = db.scalar(
+        select(Artifact.kind)
+        .join(ArtifactVersion, ArtifactVersion.artifact_id == Artifact.id)
+        .where(ArtifactVersion.id == version_id)
+    )
+    keys = PRODUCTION_STAGES if kind in (None, "video") else projects.STAGES[kind]
+    order = {k: i for i, k in enumerate(keys)}
     return sorted(tasks, key=lambda t: order.get(t.stage, 99))
 
 
@@ -607,8 +625,15 @@ def _register(
 # ---------------------------------------------------------------------------- produce (dipanggil runtime)
 
 
+#: semua kunci tahap produksi (video + website/startup Phase 9)
+def _all_stages() -> set[str]:
+    from backend.app.services import projects  # impor lokal: projects mengimpor modul ini
+
+    return set(PRODUCTION_STAGES).union(*projects.STAGES.values())
+
+
 def is_production_task(task: Task) -> bool:
-    return task.artifact_version_id is not None and task.stage in PRODUCTION_STAGES
+    return task.artifact_version_id is not None and task.stage in _all_stages()
 
 
 def produce_step(db: Session, settings: Settings, task: Task, employee: AiEmployee) -> str:
@@ -626,7 +651,12 @@ def produce_step(db: Session, settings: Settings, task: Task, employee: AiEmploy
     workdir = version_dir(settings, version)
     version.stage = task.stage
     db.flush()
-    handler = _HANDLERS[task.stage]
+    if artifact.kind == "video":
+        handler = _HANDLERS[task.stage]
+    else:
+        from backend.app.services import projects  # impor lokal: projects mengimpor modul ini
+
+        handler = projects.HANDLERS[artifact.kind][task.stage]
     summary = handler(db, settings, mission, artifact, version, workdir, employee)
     version.last_error = ""
     db.commit()

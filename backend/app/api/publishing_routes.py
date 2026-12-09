@@ -46,7 +46,7 @@ from backend.app.security.deps import CurrentUser, require_permission
 from backend.app.services import policy as policy_service
 from backend.app.services import publishing as svc
 from backend.app.services.audit import RequestContext
-from backend.app.services.errors import DomainError
+from backend.app.services.errors import DomainError, ValidationFailed
 from backend.app.services.run_queue import queue_status
 
 router = APIRouter(prefix="/api/v1")
@@ -64,11 +64,16 @@ def _review_brief(db: Session, review: Approval) -> ReviewBrief:
     version = db.get(ArtifactVersion, review.version_id)
     mission = db.get(Mission, review.mission_id)
     assert artifact is not None and version is not None
+    thumb_kind = "thumbnail" if artifact.kind == "video" else "og_image"
     thumb = db.scalar(
-        select(MediaAsset.id).where(MediaAsset.version_id == version.id, MediaAsset.kind == "thumbnail")
+        select(MediaAsset.id)
+        .where(MediaAsset.version_id == version.id, MediaAsset.kind == thumb_kind)
+        .order_by(MediaAsset.path.like("%/home.png").desc())
+        .limit(1)
     )
     return ReviewBrief(
         id=review.id,
+        kind=artifact.kind,
         status=review.status,
         artifact_id=artifact.id,
         artifact_title=artifact.title,
@@ -148,6 +153,7 @@ def _package(db: Session, settings: Settings, review: Approval) -> ReviewPackage
     return ReviewPackageOut(
         review=_review_brief(db, review),
         content=_detail(db, data["artifact"], data["version"].version),
+        project=data["project"],
         subtitles_srt=data["subtitles_srt"],
         plan=[PlanItem(**p) for p in data["plan"]],
         cost=data["cost"],
@@ -428,6 +434,11 @@ def connect_channel(
         return ConnectOut(
             channel=_channel_out(settings, svc.connect_mock(db, actor_of(current), platform, context=context))
         )
+    if body.adapter == "netlify":
+        if platform != "website":
+            raise ValidationFailed("Netlify hanya untuk deploy website.")
+        row = svc.connect_netlify(db, settings, actor_of(current), http=svc.HTTP_OVERRIDE, context=context)
+        return ConnectOut(channel=_channel_out(settings, row))
     url = svc.oauth_start(db, settings, actor_of(current), platform, context=context)
     return ConnectOut(authorization_url=url)
 

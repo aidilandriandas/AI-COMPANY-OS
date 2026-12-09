@@ -54,8 +54,11 @@ BUILTIN_TEMPLATES: list[dict[str, Any]] = [
     {
         "key": "startup-builder",
         "name": "Startup Builder",
-        "version": 2,
-        "description": "Riset ide, validasi, business plan, PRD, MVP, dan landing page.",
+        "version": 3,
+        "description": (
+            "Riset pasar, validasi ide, business plan, PRD, kode MVP di repository git, dan landing page. "
+            "Deploy landing page HANYA setelah di-approve Manager."
+        ),
         "goal_template": (
             "Riset dan validasi ide startup di bidang <bidang>, lalu bangun MVP dan landing page."
         ),
@@ -64,7 +67,7 @@ BUILTIN_TEMPLATES: list[dict[str, Any]] = [
             {"name": "Landing page live", "target_value": 1, "unit": "halaman", "period": "total"},
         ],
         "departments": [
-            {"name": "Research", "roles": ["Market Researcher", "Business Analyst"]},
+            {"name": "Research", "roles": ["Market Researcher", "Business Analyst", "Fact Checker"]},
             {"name": "Product", "roles": ["Product Manager", "UX Designer"]},
             {"name": "Engineering", "roles": ["Fullstack Developer", "QA Engineer"]},
             {"name": "Pitch", "roles": ["Pitch Writer"]},
@@ -73,7 +76,7 @@ BUILTIN_TEMPLATES: list[dict[str, Any]] = [
     {
         "key": "website-growth",
         "name": "Website + Growth",
-        "version": 2,
+        "version": 3,
         "description": "Bangun website, deploy (dengan approval R3), SEO, konten blog, promosi media sosial.",
         "goal_template": (
             "Bangun website tentang <topik>, isi <jumlah> artikel, lalu promosikan di media sosial."
@@ -84,7 +87,7 @@ BUILTIN_TEMPLATES: list[dict[str, Any]] = [
         ],
         "departments": [
             {"name": "Web", "roles": ["Web Developer"]},
-            {"name": "Content", "roles": ["Content Writer", "SEO Specialist"]},
+            {"name": "Content", "roles": ["Content Writer", "SEO Specialist", "Fact Checker"]},
             {"name": "Growth", "roles": ["Growth Marketer", "Social Media Manager", "Analytics Agent"]},
         ],
     },

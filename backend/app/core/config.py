@@ -17,7 +17,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 APP_VERSION = "0.8.0"
-CURRENT_PHASE = 8
+CURRENT_PHASE = 9
 
 INSECURE_SECRET_VALUES = {"", "change-me", "changeme", "secret", "dev-secret"}
 
@@ -124,6 +124,13 @@ class Settings(BaseSettings):
     #: alamat dashboard untuk kembali setelah OAuth selesai
     frontend_base_url: str = "http://127.0.0.1:5173"
 
+    # --- Website + Growth & Startup Builder (Phase 9) ---
+    #: Personal Access Token Netlify (app.netlify.com → User settings → Applications). Hanya di backend.
+    netlify_auth_token: SecretStr = SecretStr("")
+    netlify_api_base: str = "https://api.netlify.com/api/v1"
+    #: batas waktu menunggu deploy Netlify siap (detik)
+    netlify_deploy_timeout_seconds: int = Field(default=180, ge=10, le=1800)
+
     # --- AI Office ---
     office_enabled: bool = True
     office_realtime_transport: Literal["websocket", "sse"] = "websocket"
@@ -223,6 +230,7 @@ class Settings(BaseSettings):
             self.encryption_key.get_secret_value(),
             self.ai_api_key.get_secret_value(),
             self.youtube_client_secret.get_secret_value(),
+            self.netlify_auth_token.get_secret_value(),
         ]
         return [v for v in values if len(v) >= 6]
 

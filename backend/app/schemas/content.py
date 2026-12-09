@@ -110,6 +110,7 @@ class VersionBrief(BaseModel):
 
 class ContentSummary(BaseModel):
     id: uuid.UUID
+    kind: str = "video"
     mission_id: uuid.UUID
     mission_name: str
     title: str

@@ -13,6 +13,7 @@ from backend.app.schemas.content import ContentDetail
 
 class ReviewBrief(BaseModel):
     id: uuid.UUID
+    kind: str = "video"
     status: str
     artifact_id: uuid.UUID
     artifact_title: str
@@ -89,6 +90,8 @@ class JobOut(BaseModel):
 class ReviewPackageOut(BaseModel):
     review: ReviewBrief
     content: ContentDetail
+    #: data website/startup (halaman, artikel, dokumen, MVP, situs ter-deploy); None untuk video
+    project: dict[str, Any] | None = None
     subtitles_srt: str
     plan: list[PlanItem]
     cost: dict[str, Any]
@@ -158,7 +161,9 @@ class ChannelOut(BaseModel):
     default_time: str
     visibility: str
     api_adapters: list[str]
+    kind: str = "video"
     oauth_configured: bool
+    netlify_configured: bool = False
     manual_reason: str
     upload_page: str
 
@@ -173,7 +178,7 @@ class ChannelUpdateIn(BaseModel):
 
 
 class ConnectIn(BaseModel):
-    adapter: Literal["mock", "youtube"]
+    adapter: Literal["mock", "youtube", "netlify"]
 
 
 class ConnectOut(BaseModel):
@@ -198,6 +203,9 @@ class PublishingStatusOut(BaseModel):
 class ManualPackageOut(BaseModel):
     job_id: uuid.UUID
     platform: str
+    kind: str = "video"
+    site_url: str = ""
+    url_missing: bool = False
     label: str
     upload_page: str
     title: str

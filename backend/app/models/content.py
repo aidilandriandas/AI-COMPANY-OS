@@ -1,6 +1,6 @@
 """ARTIFACTS, RESEARCH, QUALITY (Phase 7 — Content Factory).
 
-* `artifacts`: hasil kerja generik milik misi (Phase 7: `video`; Phase 9: website, kode, dokumen).
+* `artifacts`: hasil kerja generik milik misi (Phase 7: `video`; Phase 9: `website` & `startup`).
 * `artifact_versions`: satu kali produksi/revisi; menyimpan naskah, metadata per platform, SHA-256 video &
   hash metadata (dipakai approval terikat hash di Phase 8).
 * `media_assets`: setiap file di `storage/` (video, audio, gambar, subtitle) + hash + asal & lisensi.
@@ -33,7 +33,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
-ARTIFACT_KINDS = ("video",)
+ARTIFACT_KINDS = ("video", "website", "startup")
 ARTIFACT_STATUSES = (
     "producing",
     "qc_failed",
@@ -67,7 +67,16 @@ ASSET_KINDS = (
     "subtitle_ass",
     "script",
     "metadata",
+    # Phase 9 — Website + Growth & Startup Builder
+    "page",
+    "site_bundle",
+    "og_image",
+    "document",
+    "code_bundle",
+    "report",
 )
+#: aset utama yang SHA-256-nya diikat approval, per jenis artefak
+PRIMARY_ASSET = {"video": "video", "website": "site_bundle", "startup": "site_bundle"}
 CLAIM_STATUSES = ("verified", "unverified", "disputed")
 
 
@@ -224,3 +233,23 @@ class QualityCheck(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     findings: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     measurements: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     checked_by_label: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+
+
+class HostedSite(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Situs di penyedia hosting (Phase 9): satu per artefak & penyedia; deploy berikutnya memakai ulang."""
+
+    __tablename__ = "hosted_sites"
+    __table_args__ = (
+        UniqueConstraint("artifact_id", "provider", name="uq_hosted_sites_artifact_provider"),
+        CheckConstraint("provider IN ('mock', 'netlify', 'manual')", name="provider_valid"),
+    )
+
+    artifact_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("artifacts.id", ondelete="CASCADE"), nullable=False
+    )
+    provider: Mapped[str] = mapped_column(String(16), nullable=False)
+    external_site_id: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    site_name: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    url: Mapped[str] = mapped_column(String(512), nullable=False, default="")
+    last_deploy_id: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    last_deployed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

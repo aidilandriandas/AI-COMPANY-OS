@@ -33,12 +33,14 @@ from sqlalchemy.orm import Session
 
 from ai_engine.content import metadata as md
 from ai_engine.content import writer
+from ai_engine.web import promo
 from backend.app.core.config import Settings
 from backend.app.models import (
     Approval,
     Artifact,
     ArtifactVersion,
     FactClaim,
+    HostedSite,
     MediaAsset,
     MetadataRevision,
     Mission,
@@ -52,10 +54,12 @@ from backend.app.models import (
     Task,
     TaskRun,
 )
+from backend.app.models.content import PRIMARY_ASSET
 from backend.app.realtime.events import emit
 from backend.app.security import crypto
 from backend.app.services import content as content_service
 from backend.app.services import policy as policy_service
+from backend.app.services import projects as project_service
 from backend.app.services.actors import audit, require_human
 from backend.app.services.audit import RequestContext
 from backend.app.services.brain.service import BrainActor, BrainConflict, BrainNotFound, BrainService
@@ -67,16 +71,34 @@ from integrations.media import pipeline
 from integrations.publishing import youtube
 from integrations.publishing.base import PublishError, PublishRequest, PublishResult
 from integrations.publishing.mock import MockAdapter
+from integrations.web.hosting import DeployRequest
+from integrations.web.hosting import netlify as netlify_hosting
+from integrations.web.hosting.mock import MockDeployAdapter, MockPostAdapter
 
 log = logging.getLogger("aicos.publishing")
 
-PLATFORMS = md.PLATFORMS
+#: video (Phase 8) + website & media sosial teks (Phase 9). `kind`: video | deploy | social.
+PLATFORMS: dict[str, dict[str, Any]] = {
+    **{k: {**v, "kind": "video"} for k, v in md.PLATFORMS.items()},
+    **promo.PLATFORMS,
+}
+#: platform yang boleh dipakai per jenis artefak
+PLATFORMS_FOR_KIND = {
+    "video": tuple(md.PLATFORMS),
+    "website": tuple(promo.PLATFORMS),
+    "startup": tuple(promo.PLATFORMS),
+}
 #: adapter API yang tersedia per platform. Platform lain: Manual Publishing Mode (+ MOCK untuk uji).
 API_ADAPTERS: dict[str, tuple[str, ...]] = {
     "youtube_shorts": ("mock", "youtube"),
     "tiktok": ("mock",),
     "instagram_reels": ("mock",),
     "facebook_reels": ("mock",),
+    "website": ("mock", "netlify"),
+    "x": ("mock",),
+    "linkedin": ("mock",),
+    "facebook_page": ("mock",),
+    "instagram_post": ("mock",),
 }
 MANUAL_REASON = {
     "youtube_shorts": "Hubungkan akun YouTube (OAuth) untuk upload otomatis lewat YouTube Data API.",
@@ -86,12 +108,27 @@ MANUAL_REASON = {
     "video di URL publik — pakai Manual Publishing Mode.",
     "facebook_reels": "Facebook Reels API butuh Page + Facebook App yang ditinjau — "
     "pakai Manual Publishing Mode.",
+    "website": "Isi NETLIFY_AUTH_TOKEN di .env backend lalu hubungkan Netlify untuk deploy otomatis; "
+    "atau unduh ZIP situs dan deploy sendiri (mis. Netlify Drop).",
+    "x": "Posting otomatis lewat X API butuh developer app berbayar dengan izin tulis — "
+    "pakai Manual Publishing Mode.",
+    "linkedin": "Posting otomatis lewat LinkedIn API butuh aplikasi LinkedIn dengan produk "
+    "'Share on LinkedIn' yang disetujui — pakai Manual Publishing Mode.",
+    "facebook_page": "Facebook Pages API butuh Page + Facebook App yang ditinjau (pages_manage_posts) — "
+    "pakai Manual Publishing Mode.",
+    "instagram_post": "Instagram Graph API butuh akun Business/Creator + App yang ditinjau dan gambar di URL "
+    "publik — pakai Manual Publishing Mode.",
 }
 UPLOAD_PAGES = {
     "youtube_shorts": "https://studio.youtube.com/",
     "tiktok": "https://www.tiktok.com/upload",
     "instagram_reels": "https://www.instagram.com/",
     "facebook_reels": "https://www.facebook.com/reels/create",
+    "website": "https://app.netlify.com/drop",
+    "x": "https://x.com/compose/post",
+    "linkedin": "https://www.linkedin.com/feed/",
+    "facebook_page": "https://www.facebook.com/",
+    "instagram_post": "https://www.instagram.com/",
 }
 CHECKLIST_KEY = "approval_checklist"
 DEFAULT_CHECKLIST = [
@@ -100,6 +137,15 @@ DEFAULT_CHECKLIST = [
     "Judul, caption, dan hashtag sudah benar",
     "Hak penggunaan semua aset aman",
 ]
+#: checklist review website/startup (tetap; checklist video dapat diubah di Pengaturan)
+WEB_CHECKLIST = [
+    "Saya sudah membuka pratinjau semua halaman situs",
+    "Fakta & sumber sudah saya periksa",
+    "Teks promosi, hashtag, dan target platform sudah benar",
+    "Hak penggunaan semua aset aman",
+]
+#: job promosi menunggu deploy situs selesai (detik) sebelum diperiksa lagi
+PROMO_WAIT_SECONDS = 300
 OPEN_JOB_STATUSES = ("scheduled", "queued", "manual_ready", "blocked")
 ACTIVE_JOB_STATUSES = ("scheduled", "queued", "uploading")
 COUNTED_JOB_STATUSES = ("scheduled", "queued", "uploading", "published")
@@ -126,8 +172,28 @@ def _platform_entries(version: ArtifactVersion) -> dict[str, dict[str, Any]]:
     return dict((version.platform_metadata or {}).get("platforms") or {})
 
 
-def _video_asset(db: Session, version: ArtifactVersion, kind: str = "video") -> MediaAsset | None:
+def _video_asset(db: Session, version: ArtifactVersion, kind: str | None = None) -> MediaAsset | None:
+    """Aset berjenis `kind`; default = aset utama yang diikat approval (video / bundle situs)."""
+    if kind is None:
+        artifact_kind = db.scalar(select(Artifact.kind).where(Artifact.id == version.artifact_id)) or "video"
+        kind = PRIMARY_ASSET[artifact_kind]
     return db.scalar(select(MediaAsset).where(MediaAsset.version_id == version.id, MediaAsset.kind == kind))
+
+
+def _og_home(db: Session, version: ArtifactVersion) -> MediaAsset | None:
+    return db.scalar(
+        select(MediaAsset).where(
+            MediaAsset.version_id == version.id,
+            MediaAsset.kind == "og_image",
+            MediaAsset.path.like("%/assets/og/home.png"),
+        )
+    )
+
+
+def validate_entries(entries: dict[str, Any]) -> list[str]:
+    video = {k: v for k, v in entries.items() if k in md.PLATFORMS}
+    web = {k: v for k, v in entries.items() if k not in md.PLATFORMS}
+    return md.validate_metadata(video) + promo.validate_metadata(web)
 
 
 def _notify(
@@ -157,7 +223,9 @@ def _emit_safe(db: Session, type_: str, message: str, **kwargs: Any) -> None:
 # ---------------------------------------------------------------------------- checklist
 
 
-def checklist(db: Session) -> list[str]:
+def checklist(db: Session, kind: str = "video") -> list[str]:
+    if kind != "video":
+        return list(WEB_CHECKLIST)
     row = db.get(SystemSetting, CHECKLIST_KEY)
     items = row.value.get("items") if row and isinstance(row.value, dict) else None
     return [str(i) for i in items] if isinstance(items, list) and items else list(DEFAULT_CHECKLIST)
@@ -218,6 +286,8 @@ def channel(db: Session, platform: str) -> PublishingChannel:
 def channel_connected(row: PublishingChannel) -> bool:
     if row.adapter == "mock":
         return True
+    if row.adapter == "netlify":
+        return row.connected_at is not None
     return row.adapter == "youtube" and bool(row.credentials_encrypted)
 
 
@@ -238,7 +308,10 @@ def channel_view(settings: Settings, row: PublishingChannel) -> dict[str, Any]:
         "default_time": row.default_time,
         "visibility": row.visibility,
         "api_adapters": list(API_ADAPTERS[row.platform]),
+        "kind": PLATFORMS[row.platform].get("kind", "video"),
         "oauth_configured": row.platform == "youtube_shorts" and bool(settings.youtube_client_id),
+        "netlify_configured": row.platform == "website"
+        and bool(settings.netlify_auth_token.get_secret_value()),
         "manual_reason": MANUAL_REASON[row.platform],
         "upload_page": UPLOAD_PAGES[row.platform],
     }
@@ -333,6 +406,43 @@ def connect_mock(
         resource_type="channel",
         resource_id=platform,
         details={"adapter": "mock"},
+        context=context,
+    )
+    return row
+
+
+def connect_netlify(
+    db: Session,
+    settings: Settings,
+    actor: PolicyActor,
+    *,
+    http: Any = None,
+    context: RequestContext | None = None,
+) -> PublishingChannel:
+    """Hubungkan deploy website ke Netlify: token dibaca dari .env backend & diverifikasi (`GET /user`)."""
+    require_human(actor, "publishing:manage", "publishing.connect", resource_type="channel")
+    token = settings.netlify_auth_token.get_secret_value()
+    if not token:
+        raise ConflictError("NETLIFY_AUTH_TOKEN belum diisi di .env backend. Isi lalu restart backend.")
+    try:
+        info = netlify_hosting.account(token, api_base=settings.netlify_api_base, http=http)
+    except PublishError as exc:
+        raise ConflictError(str(exc)) from exc
+    row = channel(db, "website")
+    row.adapter = "netlify"
+    row.credentials_encrypted = ""  # token tetap hanya di .env backend
+    row.account_label = info["label"][:256]
+    row.account_external_id = info["id"][:256]
+    row.token_expires_at = None
+    row.connected_at = _now()
+    row.connected_by_label = actor.label
+    db.commit()
+    audit(
+        actor,
+        "publishing.connect",
+        resource_type="channel",
+        resource_id="website",
+        details={"adapter": "netlify"},
         context=context,
     )
     return row
@@ -624,9 +734,9 @@ def binding_problem(
     """Alasan approval tidak lagi cocok dengan artefak (None = cocok)."""
     current = file_sha(settings, db, version)
     if current is None:
-        return "File video tidak ditemukan di storage."
+        return "File yang direview (video/bundle situs) tidak ditemukan di storage."
     if current != review.video_sha256 or version.video_sha256 != review.video_sha256:
-        return "Video berubah setelah review (SHA-256 tidak cocok)."
+        return "File yang direview (video/bundle situs) berubah setelah review (SHA-256 tidak cocok)."
     entries = _platform_entries(version)
     platforms = [platform] if platform else list(review.platform_hashes)
     for key in platforms:
@@ -707,7 +817,7 @@ def approve(
     decision = policy_service.evaluate(db, settings, risk_level_code="R3", mission=mission)
     if decision.outcome == "blocked":
         raise ConflictError("Tidak dapat di-approve saat ini: " + decision.reason_text)
-    required = checklist(db)
+    required = checklist(db, artifact.kind)
     missing = [item for item in required if item not in data.checklist]
     if missing:
         raise ValidationFailed("Checklist review belum lengkap: " + "; ".join(missing))
@@ -779,8 +889,8 @@ def approve(
         artifact,
         f"## Approval v{version.version} — DISETUJUI ({now:%Y-%m-%d %H:%M} UTC)\n\n"
         f"- Oleh: {actor.label}\n- Platform: {', '.join(PLATFORMS[p]['label'] for p in platforms)}\n"
-        f"- SHA-256 video: `{review.video_sha256}`\n- Berlaku sampai: {expires:%Y-%m-%d %H:%M} UTC\n"
-        + (f"- Catatan: {note}\n" if note else ""),
+        f"- SHA-256 {'video' if artifact.kind == 'video' else 'bundle situs'}: `{review.video_sha256}`\n"
+        f"- Berlaku sampai: {expires:%Y-%m-%d %H:%M} UTC\n" + (f"- Catatan: {note}\n" if note else ""),
     )
     _emit_safe(
         db,
@@ -1050,14 +1160,14 @@ def edit_metadata(
         entry["hashtags"] = list(dict.fromkeys(tags))
     if entry == before:
         raise ValidationFailed("Tidak ada perubahan.")
-    problems = md.validate_metadata({data.platform: entry})
+    problems = validate_entries({data.platform: entry})
     if problems:
         raise ValidationFailed("; ".join(problems))
     if scan_text(" ".join([entry.get("title", ""), entry.get("caption", "")]), settings.secret_values()):
         raise ValidationFailed("Metadata tampak berisi rahasia.")
     entries[data.platform] = entry
     meta["platforms"] = entries
-    meta["hash"] = md.metadata_hash(entries)
+    meta["hash"] = md.metadata_hash(entries)  # sama dengan promo.metadata_hash
     meta["edited_by_manager"] = True
     version.platform_metadata = meta
     version.metadata_hash = meta["hash"]
@@ -1301,11 +1411,17 @@ def mark_published(
     version = db.get(ArtifactVersion, job.version_id)
     if review is None or version is None or review.status != "approved":
         raise ConflictError("Approval untuk paket ini tidak berlaku lagi.")
+    if PLATFORMS[job.platform].get("kind") == "deploy" and not url:
+        raise ValidationFailed("Isi URL situs yang sudah online (dipakai untuk tautan posting promosi).")
     job.status = "published"
     job.mode = "manual"
     job.published_at = _now()
     job.external_url = url[:512]
     job.last_error = ""
+    if PLATFORMS[job.platform].get("kind") == "deploy":
+        project_service.record_deploy(
+            db, job.artifact_id, "manual", site_id="", site_name="", url=url, deploy_id=str(job.id)
+        )
     _sync_version_status(db, job)
     db.commit()
     audit(
@@ -1325,14 +1441,22 @@ def manual_package(db: Session, settings: Settings, job: PublishJob) -> dict[str
     entry = _platform_entries(version).get(job.platform, {})
     review = db.get(Approval, job.approval_id)
     video = _video_asset(db, version)
-    thumb = _video_asset(db, version, "thumbnail")
+    kind = PLATFORMS[job.platform].get("kind", "video")
+    thumb = _video_asset(db, version, "thumbnail") if kind == "video" else _og_home(db, version)
+    caption = entry.get("caption", "")
+    url = promo_url(db, job) if kind == "social" else ""
+    if kind == "social":
+        caption = promo.render_caption(caption, url) if url else caption
     return {
         "job_id": job.id,
         "platform": job.platform,
+        "kind": kind,
         "label": PLATFORMS[job.platform]["label"],
         "upload_page": UPLOAD_PAGES[job.platform],
         "title": entry.get("title", ""),
-        "caption": entry.get("caption", ""),
+        "caption": caption,
+        "site_url": url,
+        "url_missing": kind == "social" and promo.URL_PLACEHOLDER in caption,
         "hashtags": entry.get("hashtags", []),
         "video_asset_id": video.id if video else None,
         "thumbnail_asset_id": thumb.id if thumb else None,
@@ -1554,6 +1678,9 @@ def validate_before_upload(
     problem = binding_problem(db, settings, review, version, job.platform)
     if problem:
         return Check(False, "invalidate", problem)
+    waiting = _promo_dependency(db, job, review, now)
+    if waiting is not None:
+        return waiting
     decision = policy_service.evaluate(db, settings, risk_level_code="R3", mission=mission)
     if decision.kill_switch_active:
         return Check(False, "block", "Kill Switch aktif — upload dihentikan.")
@@ -1582,6 +1709,44 @@ def validate_before_upload(
     return Check(True, "upload")
 
 
+def _deploy_job(db: Session, job: PublishJob) -> PublishJob | None:
+    return db.scalar(
+        select(PublishJob).where(PublishJob.approval_id == job.approval_id, PublishJob.platform == "website")
+    )
+
+
+def promo_url(db: Session, job: PublishJob) -> str:
+    """URL situs untuk posting promosi: deploy approval ini, atau deploy sungguhan/manual sebelumnya."""
+    deploy = _deploy_job(db, job)
+    if deploy is not None and deploy.status == "published" and deploy.external_url:
+        return deploy.external_url
+    return project_service.live_url(db, job.artifact_id)
+
+
+def _promo_dependency(db: Session, job: PublishJob, review: Approval, now: datetime) -> Check | None:
+    """Posting sosial yang memuat `{url}` menunggu deploy website selesai (urutan: deploy → promosi)."""
+    if PLATFORMS.get(job.platform, {}).get("kind") != "social":
+        return None
+    version = db.get(ArtifactVersion, job.version_id)
+    text = (_platform_entries(version).get(job.platform) or {}).get("caption", "") if version else ""
+    if promo.URL_PLACEHOLDER not in text:
+        return None
+    deploy = _deploy_job(db, job)
+    if deploy is not None and deploy.status in ACTIVE_JOB_STATUSES + ("manual_ready", "uploading"):
+        when = now + timedelta(seconds=PROMO_WAIT_SECONDS)
+        if review.expires_at is not None and when >= review.expires_at:
+            return Check(False, "expire", "Deploy website belum selesai sebelum approval kedaluwarsa.")
+        return Check(False, "reschedule", "Menunggu deploy website selesai (tautan situs belum ada).", when)
+    if not promo_url(db, job):
+        return Check(
+            False,
+            "block",
+            "Belum ada URL situs yang online untuk tautan promosi. Deploy website (sungguhan/manual) dulu — "
+            "deploy MOCK tidak menghasilkan URL.",
+        )
+    return None
+
+
 def _published_on(db: Session, platform: str, day: date, tz: ZoneInfo, *, exclude: uuid.UUID) -> int:
     start = datetime.combine(day, time(0, 0), tz).astimezone(UTC)
     return int(
@@ -1603,6 +1768,18 @@ def _published_on(db: Session, platform: str, day: date, tz: ZoneInfo, *, exclud
 
 def build_adapter(db: Session, settings: Settings, job: PublishJob, *, http: Any = None) -> Any:
     row = channel(db, job.platform)
+    kind = PLATFORMS[job.platform].get("kind", "video")
+    if job.adapter == "mock" and kind == "deploy":
+        return MockDeployAdapter(settings.storage_root / "published-mock")
+    if job.adapter == "mock" and kind == "social":
+        return MockPostAdapter(settings.storage_root / "published-mock")
+    if job.adapter == "netlify":
+        return netlify_hosting.NetlifyAdapter(
+            settings.netlify_auth_token.get_secret_value(),
+            api_base=settings.netlify_api_base,
+            timeout_seconds=settings.netlify_deploy_timeout_seconds,
+            http=http,
+        )
     if job.adapter == "mock":
         return MockAdapter(settings.storage_root / "published-mock")
     if job.adapter == "youtube":
@@ -1651,21 +1828,46 @@ def _execute(db: Session, settings: Settings, job: PublishJob) -> str:
         return "published"
     version = db.get(ArtifactVersion, job.version_id)
     assert version is not None
-    video = _video_asset(db, version)
+    kind = PLATFORMS[job.platform].get("kind", "video")
+    primary = _video_asset(db, version)
     thumb = _video_asset(db, version, "thumbnail")
     try:
         adapter = build_adapter(db, settings, job, http=HTTP_OVERRIDE)
-        assert video is not None
-        result: PublishResult = adapter.publish(
-            PublishRequest(
-                platform=job.platform,
-                video_path=content_service.asset_file(settings, video),
-                thumbnail_path=content_service.asset_file(settings, thumb) if thumb else None,
-                metadata=_platform_entries(version)[job.platform],
-                idempotency_key=job.idempotency_key,
-                visibility=channel(db, job.platform).visibility,
+        assert primary is not None
+        entry = _platform_entries(version)[job.platform]
+        if kind == "deploy":
+            assert artifact is not None
+            existing = db.scalar(
+                select(HostedSite).where(
+                    HostedSite.artifact_id == artifact.id, HostedSite.provider == job.adapter
+                )
             )
-        )
+            result: PublishResult = adapter.deploy(
+                DeployRequest(
+                    bundle_path=content_service.asset_file(settings, primary),
+                    bundle_sha256=job.video_sha256,
+                    site_name=existing.site_name if existing else project_service.site_name(artifact),
+                    site_id=existing.external_site_id if existing else "",
+                    idempotency_key=job.idempotency_key,
+                )
+            )
+        elif kind == "social":
+            url = promo_url(db, job)
+            text = promo.render_caption(entry.get("caption", ""), url)
+            if promo.URL_PLACEHOLDER in entry.get("caption", "") and not url:
+                raise PublishError("URL situs belum ada untuk tautan promosi.", permanent=True)
+            result = adapter.post(job.platform, text, job.idempotency_key)
+        else:
+            result = adapter.publish(
+                PublishRequest(
+                    platform=job.platform,
+                    video_path=content_service.asset_file(settings, primary),
+                    thumbnail_path=content_service.asset_file(settings, thumb) if thumb else None,
+                    metadata=entry,
+                    idempotency_key=job.idempotency_key,
+                    visibility=channel(db, job.platform).visibility,
+                )
+            )
     except (PublishError, crypto.CredentialError, NotFoundError, ConflictError) as exc:
         permanent = getattr(exc, "permanent", True)
         return _fail(db, settings, job, str(exc), permanent=permanent, label=label, title=title)
@@ -1687,12 +1889,26 @@ def _execute(db: Session, settings: Settings, job: PublishJob) -> str:
     job.external_url = result.url[:512]
     job.is_mock = result.mock
     job.last_error = ""
+    if kind == "deploy":
+        project_service.record_deploy(
+            db,
+            job.artifact_id,
+            job.adapter,
+            site_id=str(result.detail.get("site_id", "")),
+            site_name=str(result.detail.get("site_name", "")),
+            url=result.url,
+            deploy_id=result.external_id,
+        )
     _sync_version_status(db, job)
     _notify(
         db,
         "publish.succeeded",
         f"{'MOCK — ' if result.mock else ''}Terunggah ke {label}: {title}",
-        "Simulasi MOCK: tidak tayang di platform mana pun."
+        (
+            "Simulasi MOCK: situs TIDAK online di mana pun."
+            if kind == "deploy"
+            else "Simulasi MOCK: tidak tayang di platform mana pun."
+        )
         if result.mock
         else f"Tautan: {result.url}"
         + (
@@ -1968,11 +2184,15 @@ def review_package(db: Session, settings: Settings, review: Approval) -> dict[st
         if review.status in ("pending_review", "approved")
         else None
     )
+    project = (
+        project_service.project_view(db, settings, artifact, version) if artifact.kind != "video" else None
+    )
     return {
         "review": review,
         "artifact": artifact,
         "version": version,
         "mission": mission,
+        "project": project,
         "assets": assets,
         "video_asset_id": by_kind["video"].id if "video" in by_kind else None,
         "preview_asset_id": by_kind["preview"].id if "preview" in by_kind else None,
@@ -1990,13 +2210,18 @@ def review_package(db: Session, settings: Settings, review: Approval) -> dict[st
             "voice": (version.voice or {}).get("label", ""),
             "note": "Semua tahap memakai provider lokal/MOCK tanpa biaya API. Pencatatan biaya nyata per "
             "provider berbayar dimulai Phase 10.",
+            **(
+                {"voice": "", "hosting": "Netlify (paket gratis/berbayar sesuai akun Anda)"}
+                if artifact.kind != "video"
+                else {}
+            ),
         },
         "diff": _diff(prev, version),
         "metadata_revisions": revisions,
         "history": history,
         "versions": versions,
         "jobs": jobs,
-        "checklist": checklist(db),
+        "checklist": checklist(db, artifact.kind),
         "integrity": {
             "ok": problem is None,
             "problem": problem or "",

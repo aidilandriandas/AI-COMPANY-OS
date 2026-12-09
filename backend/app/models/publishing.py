@@ -54,7 +54,7 @@ JOB_STATUSES = (
 )
 JOB_MODES = ("api", "manual")
 CHANNEL_MODES = ("manual", "api")
-CHANNEL_ADAPTERS = ("none", "mock", "youtube")
+CHANNEL_ADAPTERS = ("none", "mock", "youtube", "netlify")
 NOTIFICATION_LEVELS = ("info", "success", "warning", "error")
 
 

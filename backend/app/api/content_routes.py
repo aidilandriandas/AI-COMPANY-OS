@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ai_engine.content import qc as qc_engine
+from ai_engine.web import audit as web_audit
 from backend.app.api.mission_routes import actor_of
 from backend.app.core.config import Settings, get_settings
 from backend.app.database.session import get_db
@@ -47,6 +48,7 @@ from backend.app.schemas.content import (
 )
 from backend.app.security.deps import CurrentUser, require_permission
 from backend.app.services import content as content_service
+from backend.app.services import projects as project_service
 from backend.app.services.audit import RequestContext
 from backend.app.services.errors import ForbiddenError, NotFoundError
 
@@ -81,6 +83,7 @@ def _summary(db: Session, artifact: Artifact, version: ArtifactVersion, mission_
     tasks = content_service.version_tasks(db, version.id)
     return {
         "id": artifact.id,
+        "kind": artifact.kind,
         "mission_id": artifact.mission_id,
         "mission_name": mission_name,
         "title": artifact.title,
@@ -141,7 +144,9 @@ def _detail(db: Session, artifact: Artifact, number: int | None) -> ContentDetai
         stages.append(
             StageOut(
                 stage=task.stage,
-                title=content_service.STAGE_TITLES.get(task.stage, task.stage),
+                title=(
+                    content_service.STAGE_TITLES if artifact.kind == "video" else project_service.STAGE_TITLES
+                ).get(task.stage, task.stage),
                 task_id=task.id,
                 task_status=task.status,
                 employee_name=employee.name if employee else None,
@@ -157,10 +162,10 @@ def _detail(db: Session, artifact: Artifact, number: int | None) -> ContentDetai
             total=check.total,
             passed=check.passed,
             hard_fail=check.hard_fail,
-            pass_score=qc_engine.PASS_SCORE,
+            pass_score=qc_engine.PASS_SCORE if artifact.kind == "video" else web_audit.PASS_SCORE,
             scores=check.scores,
-            weights=qc_engine.WEIGHTS,
-            labels=qc_engine.LABELS,
+            weights=qc_engine.WEIGHTS if artifact.kind == "video" else web_audit.WEIGHTS,
+            labels=qc_engine.LABELS if artifact.kind == "video" else web_audit.LABELS,
             hard_fails=check.hard_fails,
             findings=check.findings,
             probe=(check.measurements or {}).get("probe", {}),
@@ -355,5 +360,10 @@ def media(
         media_type=asset.mime,
         filename=name if download else None,
         content_disposition_type="attachment" if download else "inline",
-        headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"},
+        headers={
+            "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+            # HTML/SVG hasil generator dibuka tanpa hak skrip & tanpa origin dashboard
+            "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self' data:; style-src 'self'",
+        },
     )

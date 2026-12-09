@@ -399,14 +399,14 @@ MISSION_TEMPLATE_ROLES: dict[str, list[tuple[str, list[str]]]] = {
         ("Publishing & Analytics", ["publishing-agent", "analytics-agent"]),
     ],
     "startup-builder": [
-        ("Research", ["market-researcher", "business-analyst"]),
+        ("Research", ["market-researcher", "business-analyst", "fact-checker"]),
         ("Product", ["product-manager", "ux-designer"]),
         ("Engineering", ["fullstack-developer", "qa-engineer"]),
         ("Pitch", ["pitch-writer"]),
     ],
     "website-growth": [
         ("Web", ["web-developer"]),
-        ("Content", ["content-writer", "seo-specialist"]),
+        ("Content", ["content-writer", "seo-specialist", "fact-checker"]),
         ("Growth", ["growth-marketer", "social-media-manager", "analytics-agent"]),
     ],
     "blank": [

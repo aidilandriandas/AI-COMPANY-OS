@@ -25,6 +25,7 @@ from backend.app.api.company_routes import router as company_router
 from backend.app.api.content_routes import router as content_router
 from backend.app.api.mission_routes import router as mission_router
 from backend.app.api.orchestration_routes import router as orchestration_router
+from backend.app.api.project_routes import router as project_router
 from backend.app.api.publishing_routes import router as publishing_router
 from backend.app.api.routes import router
 from backend.app.core.config import APP_VERSION, Settings, get_settings
@@ -229,6 +230,7 @@ def create_app() -> FastAPI:
     app.include_router(company_router)
     app.include_router(orchestration_router)
     app.include_router(content_router)
+    app.include_router(project_router)
     app.include_router(publishing_router)
     app.include_router(realtime_router)
     return app
