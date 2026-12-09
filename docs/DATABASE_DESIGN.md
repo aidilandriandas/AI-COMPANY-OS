@@ -146,6 +146,16 @@ Seed: permission `missions:read` untuk manager, operator, viewer.
 | `tasks` | misi, judul, deskripsi, `status` (CHECK 7 status), prioritas 1–5, `risk_level`, `assignee_id` (SET NULL), tahap, pembuat, `brain_path`, `due_at`, `completed_at` | Index misi, assignee, status |
 | `mission_templates.workflow` | JSONB tahap workflow | Kolom baru |
 
+## Tabel Orkestrasi (Phase 6, migrasi `0006_orchestration`)
+
+| Tabel | Isi | Catatan |
+|---|---|---|
+| `task_runs` | `task_id`, `mission_id`, `employee_id`, `status` (CHECK: queued, running, pausing, paused, waiting_approval, succeeded, failed, cancelled), `steps` JSONB, `step_index`, `attempt`/`max_attempts` (CHECK 1–10), `auto_continue`, `provider`/`model`, `handoff_note`, `last_error`, `action_request_id`, `heartbeat_at`, waktu mulai/selesai, `requested_by` | Unique index parsial: satu run aktif per tugas. Index task, misi, status |
+| `office_events` | `type`, `mission_id`, `employee_id`, `task_id`, `run_id`, `message`, `data` JSONB | Riwayat event real-time (Activity Feed); index waktu & misi |
+| `employee_messages` | `employee_id`, `task_id`, `kind` instruction/reply, `status` queued/consumed/escalated/blocked/sent, isi, pengirim, `action_request_id` | Talk to Employee |
+| `missions.workflow` / `workflow_version` | JSONB tahap workflow misi (diisi saat rencana di-approve) + versi untuk deteksi konflik edit | Kolom baru; data lama di-backfill dari rencana yang sudah di-approve |
+| `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` | State graph LangGraph per run (`thread_id` = ID run) | Dibuat `PostgresSaver.setup()`; **tidak** dikelola Alembic |
+
 ## Konvensi
 
 - UUID primary key, `created_at`/`updated_at` timestamptz, foreign key + index eksplisit, constraint `CHECK`.

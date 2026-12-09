@@ -1,7 +1,8 @@
 """Tugas misi: dibuat Manager atau dari Mission Plan yang di-approve, lalu ditugaskan ke AI Employee.
 
-Di Phase 5 tugas BELUM dieksekusi: status berhenti di `assigned`. Runtime agent (Phase 6) yang memindahkan
-tugas ke `in_progress` → `done/failed`. Manager dapat membuat, menugaskan ulang, dan membatalkan tugas.
+Runtime agent (Phase 6, services/orchestration.py) memindahkan tugas `assigned` → `in_progress` →
+`done/failed` (atau `waiting` saat menunggu approval/dijeda). Manager dapat membuat, menugaskan ulang,
+membatalkan, dan menjalankan tugas.
 """
 
 from __future__ import annotations
@@ -117,7 +118,8 @@ tags: [task]
 
 ## Progres & handoff
 
-_Status terkini ada di database (Mission Center). Catatan progres ditulis agent saat runtime aktif (Phase 6)._
+_Status terkini ada di Production Monitor. Setelah setiap langkah, agent menambahkan ringkasan di bawah ini
+dan langkah terakhir menulis handoff note (apa yang sudah dilakukan, langkah berikutnya, file relevan)._
 """
 
 
@@ -260,6 +262,14 @@ def cancel_task(
     )
     if task.status not in OPEN_STATUSES:
         raise ConflictError(f"Tugas berstatus '{task.status}' tidak dapat dibatalkan.")
+    from backend.app.models.orchestration import ACTIVE_RUN_STATUSES, TaskRun
+
+    if db.scalar(
+        select(TaskRun.id).where(TaskRun.task_id == task.id, TaskRun.status.in_(ACTIVE_RUN_STATUSES))
+    ):
+        raise ConflictError(
+            "Tugas ini punya run yang aktif. Jeda atau batalkan run-nya dulu di Production Monitor."
+        )
     previous = task.status
     task.status = "cancelled"
     db.commit()

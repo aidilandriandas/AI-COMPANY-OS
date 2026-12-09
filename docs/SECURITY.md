@@ -9,7 +9,7 @@
 4. Mock provider berlabel jelas `MOCK`; adapter yang belum dibuat tidak pernah dilaporkan sebagai terhubung.
 5. Database dan Redis hanya di-bind ke `127.0.0.1` dan tidak boleh diekspos ke internet.
 
-## Sudah diterapkan (Phase 1–5)
+## Sudah diterapkan (Phase 1–6)
 
 | Kontrol | Implementasi |
 |---|---|
@@ -23,6 +23,10 @@
 | Profil & template agent | Prompt/skill/tugas/rencana/template impor dipindai secret scanner; tool hanya dari katalog; `max_risk_level` bukan izin (tetap lewat Policy Engine); risiko tugas ≤ batas employee |
 | Import YAML/JSON | `yaml.safe_load` (tanpa objek Python), maks 200 KB, skema & tingkat risiko divalidasi, selalu jadi template kustom (bawaan tidak bisa ditimpa) |
 | Brain identitas agent | `02-agents/<kode>.md`, `plan.md`, catatan tugas ditulis atas nama Manager (aktor manusia); aturan sistem "hanya `_inbox`" tidak dilonggarkan |
+| Runtime agent (Phase 6) | Policy Engine dicek sebelum **setiap** langkah, bukan hanya saat mulai; tahap R3+ berhenti di `waiting_approval`; Kill Switch & misi dijeda menghentikan run; employee dinonaktifkan → run dijeda. Agent tidak bisa menjalankan, me-retry, atau meng-approve run-nya sendiri |
+| Talk to Employee | Instruksi berisiko (upload/publish, deploy, hapus, bayar) diubah menjadi permintaan agent ke Policy Engine — tidak pernah dijalankan langsung. Pesan dipindai secret scanner dan tercatat di Brain & audit |
+| WebSocket | Token di pesan pertama (bukan URL/log), batas 5 detik, izin `missions:read`, token kedaluwarsa → tutup `4401`; event tidak memuat rahasia |
+| Workflow Studio | Tahap R3+ (review/publish) tidak bisa dihapus/diubah; risiko tidak bisa diturunkan; edit konkuren ditolak (`base_version`) |
 | `.gitignore` | `.env`, `storage/`, `brain/`, `logs/` tidak di-commit |
 | `.env` | Rahasia acak dibuat skrip setup; di Linux/macOS izin file `600` |
 | Password | Argon2id; kebijakan min. 12 karakter, 3 jenis karakter, tidak memuat username/email; tidak pernah dicatat |

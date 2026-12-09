@@ -422,7 +422,7 @@ def test_hire_edit_disable_and_task_rules(db_client: TestClient, manager_token: 
     }
     not_yet = {**profile, "provider": "openai"}
     response = db_client.put(f"{API}/employees/{voice['id']}", headers=auth(manager_token), json=not_yet)
-    assert response.status_code == 422 and response.json()["supported"] == ["mock"]
+    assert response.status_code == 422 and response.json()["supported"] == ["mock", "mock-alt"]
     renamed = db_client.put(
         f"{API}/employees/{voice['id']}",
         headers=auth(manager_token),
@@ -451,7 +451,7 @@ def test_hire_edit_disable_and_task_rules(db_client: TestClient, manager_token: 
     desk = floor["rooms"][0]["employees"][0]
     assert desk["open_tasks"] == 1 and desk["current_task"] == "Rekam narasi"
     assert desk["status"] == "idle"
-    assert office["floors"][0]["key"] == "executive" and office["realtime"] is False
+    assert office["floors"][0]["key"] == "executive" and office["realtime"] is True
 
     disabled = db_client.post(
         f"{API}/employees/{voice['id']}/enabled", headers=auth(manager_token), json={"enabled": False}

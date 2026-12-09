@@ -167,7 +167,7 @@ class MockMissionPlanner:
                     "priority": 2 if index < 2 else 3,
                     "description": (
                         f"Tahap '{stage['name']}' untuk misi {data.mission_name}. "
-                        "Dikerjakan saat runtime agent aktif (Phase 6)."
+                        "Dijalankan runtime agent saat Manager menjalankan misi (Production Monitor)."
                     ),
                 }
             )

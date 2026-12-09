@@ -5,19 +5,25 @@ startup, website + promosi, dll.), memiliki **Brain** (otak permanen kompatibel 
 (kantor virtual), dan **Human Manager** yang memegang kendali penuh. Setiap upload **wajib direview dan
 di-approve Manager** — aturan ini terkunci.
 
-> **Status: Phase 5 — AI Employees, Mission Builder & AI Office v1 selesai** (menunggu persetujuan untuk Phase 6).
+> **Status: Phase 6 — AI Orchestration, real-time & AI Office v2 selesai** (menunggu persetujuan untuk Phase 7).
 > Yang sudah berjalan: backend FastAPI, dashboard React, PostgreSQL 16 + pgvector, Redis 7, health check,
 > logging dengan penyensoran rahasia, login Manager, JWT + sesi, RBAC, audit log append-only, dan
 > **Brain**: vault Markdown kompatibel Obsidian dengan riwayat versi Git, indeks & pencarian (keyword + semantik),
 > secret scanner, sinkronisasi dua arah dengan Obsidian, Context Builder, dan **Brain Explorer**;
 > **Mission Center** (misi, KPI, anggaran, status, template), **Mission Switcher**, Executive Dashboard dengan
 > angka nyata, **Policy Engine** R0–R5 (R3/R5 terkunci), **Kill Switch** global & per misi, **Settings**; **Employee Center** + Agent Template Library (ekspor/impor
-> YAML/JSON), **Mission Builder** (AI CEO — planner MOCK — menyusun rencana, Manager approve), tugas, dan **AI Office v1**.
+> YAML/JSON), **Mission Builder** (AI CEO — planner MOCK — menyusun rencana, Manager approve), tugas; **runtime agent nyata**
+> (LangGraph + checkpoint, antrean Celery, retry, pause/resume, handoff, approval R3), **WebSocket real-time**,
+> **AI Office v2**, **Production Monitor**, **Workflow Studio**, dan **Talk to Employee** (provider AI masih MOCK).
 > Berjalan di **Windows dan Linux**. Fitur lain dibangun bertahap (lihat
 > [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)).
 
-| AI Office v1 | Panel AI Employee |
+| AI Office v2 (real-time) | Panel + Talk to Employee |
 |---|---|
+| ![AI Office v2](docs/images/phase6-office.png) | ![Panel](docs/images/phase6-office-panel.png) |
+| **Production Monitor** | **Workflow Studio** |
+| ![Production](docs/images/phase6-production.png) | ![Workflow](docs/images/phase6-workflow.png) |
+| **AI Office v1 (Phase 5)** | **Panel AI Employee (Phase 5)** |
 | ![AI Office](docs/images/phase5-office.png) | ![Panel](docs/images/phase5-office-panel.png) |
 | **Mission Builder (AI CEO · MOCK)** | **Employee Center** |
 | ![Mission Builder](docs/images/phase5-mission-builder.png) | ![Employees](docs/images/phase5-employees.png) |
@@ -54,7 +60,7 @@ make dev
 ```
 
 `make setup` memasang dependency, membuat `.env` + rahasia acak, menyalakan PostgreSQL/Redis, menjalankan migrasi,
-dan meminta Anda membuat akun Manager. `make dev` menjalankan database, backend, dan frontend sekaligus (Ctrl+C untuk berhenti).
+dan meminta Anda membuat akun Manager. `make dev` menjalankan database, backend, worker Celery, dan frontend sekaligus (Ctrl+C untuk berhenti).
 Daftar perintah lain: `make help`.
 
 ## Mulai cepat — Windows
@@ -70,10 +76,14 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\start-backend.ps1
 ```
 
 ```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\start-worker.ps1
+```
+
+```powershell
 powershell -ExecutionPolicy Bypass -File scripts\windows\start-frontend.ps1
 ```
 
-Buka http://127.0.0.1:5173 (dashboard, login dengan akun Manager) dan http://127.0.0.1:8000/api/docs (dokumentasi API).
+Tiap perintah di jendela PowerShell sendiri (worker menjalankan pekerjaan AI Employee). Buka http://127.0.0.1:5173 (dashboard, login dengan akun Manager) dan http://127.0.0.1:8000/api/docs (dokumentasi API).
 
 Brain (vault) ada di folder `brain/` dan dapat dibuka di **Obsidian** (Open folder as vault) — panduan:
 [docs/BRAIN_DESIGN.md](docs/BRAIN_DESIGN.md#membuka-vault-di-obsidian).

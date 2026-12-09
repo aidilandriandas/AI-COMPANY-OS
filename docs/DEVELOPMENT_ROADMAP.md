@@ -8,8 +8,8 @@ Setiap fase baru dimulai **setelah disetujui Manager**. Rincian setiap fase: [MA
 | 2 | Database & Authentication: model, migrasi, login Manager, JWT/session, RBAC, audit log + dukungan Linux | ✅ Selesai |
 | 3 | Brain Core: baca/tulis vault, frontmatter, wikilink, indeks full-text + embedding (mock), Git versioning, secret scanner, Context Builder, Brain Explorer v1 | ✅ Selesai |
 | 4 | Manager Dashboard & Mission Core: navigasi, Mission Switcher, Mission Center, Settings, Policy Engine dasar, Kill Switch | ✅ Selesai |
-| 5 | AI Employee & Template System, Mission Builder, AI Office v1 | ✅ Selesai (menunggu persetujuan) |
-| 6 | AI Orchestration (LangGraph, checkpoint, handoff, queue, retry), event real-time, AI Office v2 | ⏳ |
+| 5 | AI Employee & Template System, Mission Builder, AI Office v1 | ✅ Selesai |
+| 6 | AI Orchestration (LangGraph, checkpoint, handoff, queue, retry), event real-time, AI Office v2 | ✅ Selesai (menunggu persetujuan) |
 | 7 | Mission Content Factory: research, creative, voice, visual, subtitle, FFmpeg, QC + **Video Library** (lihat di bawah) | ⏳ |
 | 8 | Approval & Publishing: Review Package, approval terikat hash, auto upload setelah approval, OAuth, Manual Publishing Mode | ⏳ |
 | 9 | Mission Startup Builder & Website + Growth | ⏳ |
@@ -75,6 +75,27 @@ Ditunda: penegakan budget otomatis (Phase 10), Mission Builder AI CEO & ekspor/i
 - Tes: 162 tes backend, 34 tes frontend, 5 tes E2E.
 
 Ditunda: runtime agent & status "Bekerja" nyata, WebSocket (Phase 6), planner berbasis LLM & estimasi biaya riil (Phase 10).
+
+## Hasil Phase 6
+
+- Database (migrasi `0006`): `task_runs`, `office_events`, `employee_messages`, kolom `missions.workflow` + `workflow_version`.
+  Tabel checkpoint LangGraph dibuat otomatis oleh `PostgresSaver.setup()` (di luar Alembic).
+- Runtime agent **nyata** dengan **LangGraph** + checkpoint PostgreSQL: langkah context → work → review → handoff
+  (Workflow Studio bisa menambah langkah), hasil ditulis ke catatan tugas di Brain, handoff note diteruskan ke tahap berikutnya.
+  Resume dari checkpoint: langkah yang sudah selesai tidak diulang.
+- Antrean: **Celery** (worker `aicos-runs`, `acks_late`) atau mode `thread` tanpa worker. Retry backoff eksponensial →
+  `failed` → Manager Retry dari checkpoint. Pause / Resume / Cancel, pemulihan run macet (heartbeat), Kill Switch & misi dijeda menghentikan run.
+- Policy Engine dicek sebelum setiap langkah; tahap R3+ menunggu approval Manager lalu lanjut otomatis setelah di-approve.
+- Ganti provider/model di tengah tugas langsung berlaku di langkah berikutnya, tercatat di Decision Log (`04-decisions/`).
+  Provider uji: `mock` dan `mock-alt` — keduanya berlabel **MOCK**.
+- Event real-time: tabel `office_events` + Redis pub/sub + **WebSocket** `/api/v1/realtime/ws` (auth lewat pesan pertama, bukan URL).
+- **AI Office v2**: speech bubble, animasi mengetik, ikon menunggu/error, progres langkah, animasi handoff dokumen,
+  Activity Feed, Low Power & batas FPS, polling sebagai fallback. **Talk to Employee** (instruksi berisiko → approval).
+- **Production Monitor** (antrean, status worker jujur, run, detail langkah, kontrol) & **Workflow Studio** (tahap R3+ terkunci).
+- Tes: 179 tes backend, 40 tes frontend, 6 tes E2E.
+
+Ditunda: Meeting Room & Daily Standup, Office Editor, Replay (Phase 10); provider LLM nyata (Phase 9/10);
+upload sungguhan setelah approval publish (Phase 8).
 
 ## Permintaan Manager untuk Phase 7 (dicatat di Phase 5)
 

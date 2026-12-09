@@ -389,7 +389,8 @@ def update_profile(
     provider = data.provider.strip().lower()
     if provider not in SUPPORTED_PROVIDERS["ai"]:
         raise ValidationFailed(
-            f"Provider '{provider}' belum tersedia. Saat ini hanya 'mock' (provider asli menyusul Phase 10).",
+            f"Provider '{provider}' belum tersedia. Saat ini hanya provider MOCK: 'mock' dan 'mock-alt' "
+            "(provider asli menyusul Phase 10).",
             supported=sorted(SUPPORTED_PROVIDERS["ai"]),
         )
     model = data.model.strip()[:128] or "mock-default"

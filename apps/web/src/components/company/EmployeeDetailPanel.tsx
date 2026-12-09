@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../../services/api";
 import { useAuthStore } from "../../stores/authStore";
-import type { Employee, Task } from "../../types/api";
+import type { Employee, OfficeEvent, Task, TaskRun } from "../../types/api";
+import { ActivityFeed, ProviderLabel, RunControls, RunStatusBadge, StepProgress } from "../orchestration/RunParts";
 import { Alert, Button } from "../ui";
+import { TalkToEmployee } from "./TalkToEmployee";
 import { Avatar } from "./Avatar";
 import { EXECUTIVE_LABELS, EmployeeStatusBadge, MockBadge, Pill, RiskBadge, TASK_STATUS_LABELS } from "./labels";
 import { ProfileForm } from "./ProfileForm";
@@ -13,14 +15,20 @@ interface Props {
   onClose: () => void;
   /** Dipanggil setelah employee berubah (agar daftar/kantor ikut diperbarui). */
   onChanged?: (employee: Employee) => void;
+  /** Event real-time terbaru (AI Office): panel dimuat ulang bila ada event untuk employee ini. */
+  liveEvents?: OfficeEvent[];
 }
 
+const ACTIVE_RUN = ["running", "pausing", "waiting_approval", "paused", "queued"];
+
 /** Panel detail AI Employee: profil, status nyata dari backend, tugas, memori Brain. */
-export function EmployeeDetailPanel({ employeeId, onClose, onChanged }: Props) {
+export function EmployeeDetailPanel({ employeeId, onClose, onChanged, liveEvents }: Props) {
   const canManage = useAuthStore((s) => s.can("missions:manage"));
   const canBrain = useAuthStore((s) => s.can("brain:read"));
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [runs, setRuns] = useState<TaskRun[]>([]);
+  const [activity, setActivity] = useState<OfficeEvent[]>([]);
   const [editing, setEditing] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,9 +37,16 @@ export function EmployeeDetailPanel({ employeeId, onClose, onChanged }: Props) {
 
   const load = useCallback(async () => {
     try {
-      const [emp, list] = await Promise.all([api.employees.get(employeeId), api.tasks.byAssignee(employeeId)]);
+      const [emp, list, runList, events] = await Promise.all([
+        api.employees.get(employeeId),
+        api.tasks.byAssignee(employeeId),
+        api.runs.list({ employee_id: employeeId, limit: 20 }),
+        api.events({ employee_id: employeeId, limit: 15 }),
+      ]);
       setEmployee(emp);
       setTasks(list);
+      setRuns(runList);
+      setActivity(events);
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Gagal memuat AI Employee.");
@@ -43,6 +58,16 @@ export function EmployeeDetailPanel({ employeeId, onClose, onChanged }: Props) {
     setNotice(null);
     void load();
   }, [load]);
+
+  // Event real-time untuk employee ini → muat ulang (digabung agar tidak membanjiri backend).
+  const latestForMe = liveEvents?.find((e) => e.employee_id === employeeId)?.id;
+  const reloadTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    if (!latestForMe) return;
+    clearTimeout(reloadTimer.current);
+    reloadTimer.current = setTimeout(() => void load(), 500);
+    return () => clearTimeout(reloadTimer.current);
+  }, [latestForMe, load]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -60,7 +85,11 @@ export function EmployeeDetailPanel({ employeeId, onClose, onChanged }: Props) {
   async function toggleEnabled() {
     if (!employee) return;
     const enabling = employee.status === "disabled";
-    if (!enabling && !window.confirm(`Nonaktifkan ${employee.name}? Tugas yang belum dikerjakan akan dilepas (kembali ke "Belum ditugaskan").`)) return;
+    if (
+      !enabling &&
+      !window.confirm(`Nonaktifkan ${employee.name}? Tugas yang belum dikerjakan dilepas (kembali ke "Belum ditugaskan") dan run yang berjalan dijeda.`)
+    )
+      return;
     setBusy(true);
     try {
       changed(await api.employees.setEnabled(employee.id, enabling));
@@ -142,9 +171,58 @@ export function EmployeeDetailPanel({ employeeId, onClose, onChanged }: Props) {
             </div>
           </div>
           {employee.status_message && <p className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-slate-300">{employee.status_message}</p>}
-          {employee.status === "idle" && (
-            <p className="text-xs text-slate-500">Siaga: runtime agent (eksekusi tugas) dibangun di Phase 6 — status tidak dianimasikan tanpa pekerjaan nyata.</p>
-          )}
+          {(() => {
+            const active = runs.find((r) => ACTIVE_RUN.includes(r.status));
+            const lastHandoff = runs.find((r) => r.status === "succeeded" && r.handoff_note);
+            return (
+              <>
+                <section data-testid="active-run" className="rounded-lg border border-slate-800 p-2.5">
+                  <p className="mb-1 text-slate-500">Tugas aktif</p>
+                  {active ? (
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-slate-200">{active.task_title}</span>
+                        <RunStatusBadge status={active.status} />
+                      </div>
+                      <StepProgress index={active.step_index} total={active.step_total} label={`Progres ${active.task_title}`} />
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                        <ProviderLabel provider={active.provider} model={active.model} mock={active.provider_mock} />
+                        <span>
+                          percobaan {active.attempt}/{active.max_attempts}
+                        </span>
+                      </div>
+                      {active.last_error && <p className="text-xs text-amber-300">{active.last_error}</p>}
+                      <RunControls run={active} onDone={() => void load()} />
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500">Tidak ada run aktif. Jalankan tugas dari Mission Center atau Production Monitor.</p>
+                  )}
+                  {runs
+                    .filter((r) => r.status === "failed")
+                    .slice(0, 2)
+                    .map((r) => (
+                      <div key={r.id} className="mt-2 space-y-1 border-t border-slate-800 pt-2 text-xs">
+                        <p className="text-rose-300">
+                          Gagal: {r.task_title} — {r.last_error}
+                        </p>
+                        <RunControls run={r} onDone={() => void load()} />
+                      </div>
+                    ))}
+                </section>
+                <section>
+                  <p className="mb-1 text-slate-500">Handoff note terakhir</p>
+                  {lastHandoff ? (
+                    <div data-testid="last-handoff" className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-800 bg-slate-900/60 p-2 text-xs text-slate-300">
+                      <p className="mb-1 text-[10px] text-slate-500">{lastHandoff.task_title}</p>
+                      {lastHandoff.handoff_note}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500">Belum ada.</p>
+                  )}
+                </section>
+              </>
+            );
+          })()}
           {notice && <Alert tone="success">{notice}</Alert>}
 
           <dl className="grid grid-cols-[120px_1fr] gap-y-1">
@@ -184,7 +262,7 @@ export function EmployeeDetailPanel({ employeeId, onClose, onChanged }: Props) {
           </div>
 
           <div>
-            <p className="mb-1 text-slate-500">Memori Brain</p>
+            <p className="mb-1 text-slate-500">Agent Mind View (memori Brain)</p>
             {employee.brain_note_exists ? (
               canBrain ? (
                 <Link className="text-indigo-300 hover:underline" to={`/brain?path=${encodeURIComponent(employee.brain_path)}`}>
@@ -222,6 +300,15 @@ export function EmployeeDetailPanel({ employeeId, onClose, onChanged }: Props) {
               </ul>
             )}
           </div>
+
+          <section>
+            <p className="mb-1 text-slate-500">Log aktivitas</p>
+            <div className="max-h-56 overflow-y-auto pr-1">
+              <ActivityFeed events={activity} />
+            </div>
+          </section>
+
+          <TalkToEmployee employee={employee} />
 
           {canManage && (
             <div className="flex flex-wrap gap-2 border-t border-slate-800 pt-3">

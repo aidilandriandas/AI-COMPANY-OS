@@ -96,16 +96,20 @@ scripts/linux/create-manager.sh --username budi --email budi@example.com --full-
 
 ## 3. Menjalankan aplikasi
 
-Semua sekaligus (infrastruktur + backend + frontend, `Ctrl+C` untuk berhenti):
+Semua sekaligus (infrastruktur + backend + worker Celery + frontend, `Ctrl+C` untuk berhenti):
 
 ```bash
 make dev
 ```
 
-Atau terpisah di dua terminal:
+Atau terpisah di tiga terminal:
 
 ```bash
 make backend
+```
+
+```bash
+make worker
 ```
 
 ```bash
@@ -114,6 +118,8 @@ make frontend
 
 - Dashboard: http://127.0.0.1:5173 — login dengan akun Manager.
 - API docs: http://127.0.0.1:8000/api/docs
+- Worker menjalankan pekerjaan AI Employee. Tanpa worker, run tetap "Antre" (Production Monitor menampilkan
+  "tidak ada worker"). Alternatif tanpa worker terpisah: `ORCHESTRATOR_QUEUE=thread` di `.env`.
 
 Daftar semua perintah:
 

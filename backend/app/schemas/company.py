@@ -210,6 +210,15 @@ class OfficeEmployee(BaseModel):
     open_tasks: int
     current_task: str | None
     provider: str
+    model: str = ""
+    provider_mock: bool = True
+    mission_id: uuid.UUID | None = None
+    run_id: uuid.UUID | None = None
+    run_status: str | None = None
+    step_index: int = 0
+    step_total: int = 0
+    current_step: str = ""
+    last_handoff: str = ""
 
 
 class OfficeRoom(BaseModel):
@@ -233,6 +242,10 @@ class OfficeFloor(BaseModel):
 class OfficeOut(BaseModel):
     enabled: bool
     realtime: bool
+    #: transport event real-time (websocket) — None bila dinonaktifkan
+    realtime_path: str | None = None
+    max_fps: int = 30
+    low_power: bool = False
     poll_seconds: int
     kill_switch_active: bool
     floors: list[OfficeFloor]

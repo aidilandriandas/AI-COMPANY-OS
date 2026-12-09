@@ -4,6 +4,7 @@ from backend.app.models.brain import ContextSnapshot, MemoryEmbedding, MemoryLin
 from backend.app.models.company import AgentTemplate, AiEmployee, Department, MissionPlan, Task
 from backend.app.models.identity import Permission, Role, User, UserSession, role_permissions, user_roles
 from backend.app.models.mission import Mission, MissionKpi, MissionTemplate
+from backend.app.models.orchestration import EmployeeMessage, OfficeEvent, TaskRun
 from backend.app.models.policy import ActionRequest, AutonomyPolicy, SystemSetting
 
 __all__ = [
@@ -12,6 +13,9 @@ __all__ = [
     "AgentTemplate",
     "AiEmployee",
     "Department",
+    "EmployeeMessage",
+    "OfficeEvent",
+    "TaskRun",
     "MissionPlan",
     "Task",
     "AutonomyPolicy",

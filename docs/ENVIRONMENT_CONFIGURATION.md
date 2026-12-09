@@ -48,7 +48,7 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `LOGIN_MAX_FAILED_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` | |
 | | `PASSWORD_MIN_LENGTH` | `12` | 8–128 |
 | | `AUTH_COOKIE_SECURE` | `false` | `true` wajib untuk HTTPS (staging/production) |
-| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `TTS_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | Saat ini hanya `mock` |
+| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `TTS_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | Saat ini hanya mock (`AI_PROVIDER`: `mock` / `mock-alt`, keduanya berlabel MOCK) |
 | | `AI_MODEL`, `AI_API_KEY` | kosong | |
 | | `EMBEDDING_MODEL` | kosong | Untuk mock: kosong = `mock-hash-v1`. Mengganti nilai memicu re-index embedding bertahap |
 | Brain | `BRAIN_VAULT_PATH` | `./brain` | Relatif terhadap root repository |
@@ -67,7 +67,10 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `PUBLISHING_ENABLED` | `false` | |
 | | `KILL_SWITCH` | `false` | `true` = Kill Switch global ON yang **tidak bisa dimatikan dari dashboard**. Manager juga bisa menyalakan Kill Switch dari Settings tanpa restart |
 | AI Office | `OFFICE_*` | lihat `.env.example` | Dipakai mulai Phase 5 |
-| Workers | `MAX_CONCURRENT_WORKERS` / `MAX_CONCURRENT_RENDER_JOBS` | `2` / `1` | |
+| Workers | `MAX_CONCURRENT_WORKERS` / `MAX_CONCURRENT_RENDER_JOBS` | `2` / `1` | `MAX_CONCURRENT_WORKERS` = concurrency worker Celery |
+| Orkestrasi | `ORCHESTRATOR_QUEUE` | `celery` | `celery` = worker terpisah (`make worker` / `start-worker.ps1`); `thread` = di dalam proses API, tanpa worker |
+| | `ORCHESTRATOR_RETRY_BACKOFF_SECONDS` | `5` | Dasar backoff eksponensial retry (0–600) |
+| | `ORCHESTRATOR_STALE_RUN_SECONDS` | `180` | Run tanpa heartbeat selama ini dianggap macet dan dipulihkan (30–86400) |
 | | `DAILY_VIDEO_TARGET` | `5` | |
 | Budget | `DAILY_BUDGET_LIMIT`, `MONTHLY_BUDGET_LIMIT` | kosong | Dipakai mulai Phase 10 |
 | Logging | `LOG_LEVEL` / `LOG_DIR` | `INFO` / `./logs` | |

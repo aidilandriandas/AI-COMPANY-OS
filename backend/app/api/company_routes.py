@@ -14,6 +14,7 @@ from backend.app.api.mission_routes import actor_of
 from backend.app.core.config import Settings, get_settings
 from backend.app.database.session import get_db
 from backend.app.models import AgentTemplate, AiEmployee, Mission, MissionPlan, MissionTemplate, Task
+from backend.app.realtime.events import emit
 from backend.app.schemas.company import (
     AgentTemplateCreate,
     AgentTemplateIn,
@@ -42,6 +43,7 @@ from backend.app.services import employees as employee_service
 from backend.app.services import mission_plans as plan_service
 from backend.app.services import missions as mission_service
 from backend.app.services import office as office_service
+from backend.app.services import orchestration as orchestration_service
 from backend.app.services import tasks as task_service
 from backend.app.services.audit import RequestContext
 from backend.app.services.errors import NotFoundError
@@ -393,13 +395,19 @@ def update_employee(
     settings: Settings = Depends(get_settings),
 ) -> EmployeeOut:
     employee = employee_service.get_employee(db, employee_id)
+    before = (employee.provider, employee.model)
+    context = RequestContext.from_request(request)
     employee = employee_service.update_profile(
         db,
         settings,
         actor_of(current),
         employee,
         employee_service.ProfileInput(**body.model_dump()),
-        context=RequestContext.from_request(request),
+        context=context,
+    )
+    # §5.3.5: ganti provider/model dicatat di Decision Log + Activity Feed; tugas aktif lanjut dari checkpoint
+    orchestration_service.record_provider_change(
+        db, settings, actor_of(current), employee, before, context=context
     )
     return employee_out(db, settings, employee)
 
@@ -417,6 +425,18 @@ def set_employee_enabled(
     employee = employee_service.set_enabled(
         db, actor_of(current), employee, body.enabled, context=RequestContext.from_request(request)
     )
+    if not body.enabled:
+        paused = orchestration_service.pause_employee_runs(db, employee, "AI Employee dinonaktifkan Manager.")
+        if paused:
+            emit(
+                db,
+                "employee.disabled",
+                f"{employee.name} dinonaktifkan; {paused} run dijeda.",
+                level="warn",
+                mission_id=employee.mission_id,
+                employee_id=employee.id,
+                actor_label=current.user.username,
+            )
     return employee_out(db, settings, employee)
 
 

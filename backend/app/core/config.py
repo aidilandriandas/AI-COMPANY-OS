@@ -16,8 +16,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-APP_VERSION = "0.5.0"
-CURRENT_PHASE = 5
+APP_VERSION = "0.6.0"
+CURRENT_PHASE = 6
 
 INSECURE_SECRET_VALUES = {"", "change-me", "changeme", "secret", "dev-secret"}
 
@@ -112,6 +112,12 @@ class Settings(BaseSettings):
     max_concurrent_workers: int = Field(default=2, ge=1, le=8)
     max_concurrent_render_jobs: int = Field(default=1, ge=1, le=4)
     daily_video_target: int = Field(default=5, ge=0)
+
+    # --- Orkestrasi (Phase 6) ---
+    #: celery = worker terpisah (`celery -A workers.celery_app worker`); thread = di dalam proses API
+    orchestrator_queue: Literal["celery", "thread"] = "celery"
+    orchestrator_retry_backoff_seconds: float = Field(default=5.0, ge=0, le=600)
+    orchestrator_stale_run_seconds: int = Field(default=180, ge=30, le=86400)
 
     # --- Budget ---
     daily_budget_limit: float | None = None

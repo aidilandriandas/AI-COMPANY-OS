@@ -27,10 +27,12 @@ interface AvatarGlyphProps {
   x: number;
   y: number;
   size?: number;
+  /** false = Low Power (tanpa animasi). */
+  animate?: boolean;
 }
 
 /** Avatar sebagai elemen SVG (dipakai peta kantor). */
-export function AvatarGlyph({ code, status, executive = false, x, y, size = 40 }: AvatarGlyphProps) {
+export function AvatarGlyph({ code, status, executive = false, x, y, size = 40, animate = true }: AvatarGlyphProps) {
   const [body, face] = PALETTE[hashCode(code) % PALETTE.length];
   const r = size / 2;
   const disabled = status === "disabled";
@@ -47,7 +49,7 @@ export function AvatarGlyph({ code, status, executive = false, x, y, size = 40 }
         fill={STATUS_DOT[status]}
         stroke="#0f172a"
         strokeWidth={2}
-        className={status === "working" ? "animate-pulse" : undefined}
+        className={status === "working" && animate ? "animate-pulse" : undefined}
       />
     </g>
   );

@@ -686,6 +686,15 @@ export interface OfficeEmployee {
   open_tasks: number;
   current_task: string | null;
   provider: string;
+  model: string;
+  provider_mock: boolean;
+  mission_id: string | null;
+  run_id: string | null;
+  run_status: RunStatus | null;
+  step_index: number;
+  step_total: number;
+  current_step: string;
+  last_handoff: string;
 }
 
 export interface OfficeRoom {
@@ -709,8 +718,135 @@ export interface OfficeFloor {
 export interface OfficeView {
   enabled: boolean;
   realtime: boolean;
+  realtime_path: string | null;
+  max_fps: number;
+  low_power: boolean;
   poll_seconds: number;
   kill_switch_active: boolean;
   floors: OfficeFloor[];
   generated_at: string;
+}
+
+// ---------------------------------------------------------------- Phase 6: orchestration
+
+export type RunStatus = "queued" | "running" | "pausing" | "paused" | "waiting_approval" | "succeeded" | "failed" | "cancelled";
+
+export interface TaskRun {
+  id: string;
+  task_id: string;
+  task_title: string;
+  task_stage: string;
+  risk_level: RiskLevel;
+  mission_id: string;
+  mission_name: string;
+  employee_id: string | null;
+  employee_name: string | null;
+  employee_title: string | null;
+  status: RunStatus;
+  step_index: number;
+  step_total: number;
+  current_step: string;
+  attempt: number;
+  max_attempts: number;
+  auto_continue: boolean;
+  provider: string;
+  model: string;
+  provider_mock: boolean;
+  handoff_note: string;
+  last_error: string;
+  action_request_id: string | null;
+  requested_by_label: string;
+  queued_at: string | null;
+  started_at: string | null;
+  heartbeat_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+}
+
+export interface RunStep {
+  key: string;
+  name: string;
+  kind: string;
+  done: boolean;
+  current: boolean;
+  provider: string | null;
+  model: string | null;
+  summary: string | null;
+  at: string | null;
+  attempt: number | null;
+}
+
+export interface TaskRunDetail extends TaskRun {
+  steps: RunStep[];
+}
+
+export type RunAction = "pause" | "resume" | "retry" | "cancel";
+
+export interface QueueStatus {
+  backend: "celery" | "thread";
+  workers_online: number;
+  concurrency: number;
+  broker_queue_length: number | null;
+  detail: string;
+  counts: Partial<Record<RunStatus, number>>;
+  stale_runs: number;
+  kill_switch_active: boolean;
+}
+
+export interface MissionRunResult {
+  started: TaskRun[];
+  message: string;
+}
+
+export interface OfficeEvent {
+  id: string;
+  type: string;
+  level: "info" | "warn" | "error";
+  message: string;
+  mission_id: string | null;
+  task_id: string | null;
+  employee_id: string | null;
+  run_id: string | null;
+  actor_label: string;
+  data: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface EmployeeMessage {
+  id: string;
+  kind: "instruction" | "reply";
+  status: "queued" | "consumed" | "escalated" | "blocked" | "sent";
+  sender_label: string;
+  body: string;
+  risk_level: RiskLevel;
+  task_id: string | null;
+  action_request_id: string | null;
+  consumed_at: string | null;
+  created_at: string;
+}
+
+export interface WorkflowStageDef extends WorkflowStage {
+  max_attempts: number;
+  steps: string[];
+}
+
+
+export interface StepLibraryItem {
+  key: string;
+  name: string;
+  kind: string;
+  purpose: string;
+}
+
+export interface WorkflowView {
+  mission_id: string;
+  mission_name: string;
+  mission_status: MissionStatus;
+  version: number;
+  stages: WorkflowStageDef[];
+  defaults: WorkflowStageDef[];
+  locked: Record<string, RiskLevel>;
+  roles: string[];
+  step_library: StepLibraryItem[];
+  max_attempts_limit: number;
 }

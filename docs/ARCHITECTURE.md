@@ -94,6 +94,27 @@ Rincian: [AI_OFFICE.md](AI_OFFICE.md), [MISSION_TEMPLATES.md](MISSION_TEMPLATES.
 | API | `backend/app/api/company_routes.py` |
 | UI | `apps/web/src/pages/EmployeesPage.tsx`, `OfficePage.tsx`, `office/OfficeMap.tsx`, `components/company/` |
 
+## Yang dibangun di Phase 6
+
+```
+Manager ─▶ POST /tasks/{id}/run ─▶ task_runs (queued) ─▶ Celery "aicos-runs" / thread
+                                                         │
+                     LangGraph StateGraph (thread_id = run id, checkpoint PostgreSQL)
+                     context ─▶ work ─▶ review ─▶ handoff      (Policy Engine sebelum tiap langkah)
+                                                         │
+             Brain (catatan tugas, handoff, Decision Log) · office_events ─▶ Redis pub/sub ─▶ WebSocket ─▶ AI Office v2
+```
+
+| Komponen | Lokasi |
+|---|---|
+| Langkah & graph LangGraph | `ai_engine/orchestrator/steps.py`, `runtime.py` |
+| Chat model MOCK (`mock`, `mock-alt`) | `integrations/llm/chat.py`, `registry.py` |
+| Runtime, antrean, pesan, workflow | `backend/app/services/orchestration.py`, `run_queue.py`, `messages.py`, `workflows.py` |
+| Event & WebSocket | `backend/app/realtime/events.py`, `ws.py` |
+| Worker | `workers/celery_app.py` |
+| API | `backend/app/api/orchestration_routes.py` |
+| UI | `pages/ProductionPage.tsx`, `WorkflowPage.tsx`, `OfficePage.tsx`, `office/HandoffLayer.tsx`, `components/orchestration/`, `services/realtime.ts` |
+
 ## Keputusan arsitektur (ADR singkat)
 
 1. **Backend dijalankan dari root repository** (`uvicorn backend.app.main:app`) agar paket `backend`,
@@ -104,7 +125,7 @@ Rincian: [AI_OFFICE.md](AI_OFFICE.md), [MISSION_TEMPLATES.md](MISSION_TEMPLATES.
    Tetap sinkron di Phase 2 (beban rendah, satu Manager); async dipertimbangkan bila profiling menunjukkan kebutuhan.
 4. **Image `pgvector/pgvector:pg16`** dipilih agar ekstensi pgvector tersedia tanpa kompilasi di Windows.
 5. **React Router** ditambahkan di Phase 2 (sebelumnya tanpa router karena hanya ada satu halaman).
-6. **Celery & LangGraph belum dipasang**: baru dibutuhkan di Phase 5–6. Redis sudah tersedia dan diuji.
+6. **Celery & LangGraph dipasang di Phase 6** (sebelumnya belum dibutuhkan). Lihat ADR 32–37.
 7. **Tailwind 4** (plugin `@tailwindcss/vite`), tanpa file konfigurasi terpisah.
 8. **Diverifikasi di Linux (Ubuntu 24.04)**; skrip Windows (`scripts/windows/*.ps1`) memanggil perintah yang sama.
 9. **Access token di memori + refresh token di cookie httpOnly**: token yang bisa dibaca JavaScript berumur
@@ -153,3 +174,19 @@ Rincian: [AI_OFFICE.md](AI_OFFICE.md), [MISSION_TEMPLATES.md](MISSION_TEMPLATES.
     dibuat saat start mendapat catatannya saat approve pertama atau lewat tombol "Buat catatan Brain".
 31. **AI Office v1 = SVG statis + polling 10 detik**, tanpa canvas/game loop: ringan, aksesibel, dan jujur
     (tidak ada gerakan tanpa status backend). Real-time di Phase 6.
+32. **LangGraph + `langgraph-checkpoint-postgres`** untuk runtime agent: graph linear dibangun dari data langkah,
+    `thread_id` = ID run, sehingga crash/retry melanjutkan dari langkah terakhir tanpa mengulang pekerjaan.
+    Tabel checkpoint dikelola `PostgresSaver.setup()` dan dikecualikan dari Alembic (`include_name`).
+33. **Status run di tabel sendiri (`task_runs`)**, checkpoint hanya untuk state graph: dashboard tidak bergantung pada
+    format internal LangGraph; satu run aktif per tugas dijamin unique index parsial.
+34. **Celery sebagai antrean default, `thread` sebagai alternatif**: Celery (Redis broker, `acks_late`,
+    `reject_on_worker_lost`, prefetch 1) tahan restart; mode `thread` untuk satu komputer tanpa worker. Windows memakai
+    `--pool=solo`. Status worker di dashboard berasal dari ping Celery sungguhan, bukan asumsi.
+35. **Event ditulis ke database dulu, baru dipublikasikan ke Redis**: riwayat event (Activity Feed) tetap ada walau
+    Redis/WebSocket putus; klien memuat ulang snapshot setelah reconnect.
+36. **WebSocket diautentikasi lewat pesan pertama** (`{"type":"auth","token":…}` ≤ 5 dtk), bukan query string, agar
+    token tidak masuk log proxy/riwayat; izin `missions:read` dicek, re-auth sebelum token kedaluwarsa.
+37. **Provider `mock-alt`** ditambahkan agar alur ganti provider di tengah tugas bisa diuji nyata tanpa API key;
+    keduanya berlabel MOCK. Provider/model dibaca ulang sebelum setiap langkah.
+38. **Instruksi berisiko dari chat diperlakukan sebagai permintaan agent** ke Policy Engine (bukan perintah langsung),
+    sehingga Talk to Employee tidak bisa menjadi jalan pintas melewati approval.

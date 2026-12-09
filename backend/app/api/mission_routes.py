@@ -393,6 +393,10 @@ def decide_action_request(
         note=body.note,
         context=RequestContext.from_request(request),
     )
+    # run yang menunggu approval ini dilanjutkan (approve) atau dibatalkan (reject)
+    from backend.app.services.orchestration import on_action_decided
+
+    on_action_decided(db, settings, row, actor_of(current))
     names = dict(db.execute(select(Mission.id, Mission.name)).all())
     return _action_out(row, names)
 

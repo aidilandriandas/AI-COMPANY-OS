@@ -1,17 +1,37 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Avatar } from "../components/company/Avatar";
 import { EmployeeDetailPanel } from "../components/company/EmployeeDetailPanel";
 import { EMPLOYEE_STATUS_LABELS, EmployeeStatusBadge } from "../components/company/labels";
 import { Alert, Button, Card, formatDateTime } from "../components/ui";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
-import { OfficeMap } from "../office/OfficeMap";
+import { ActivityFeed, ProviderLabel, RealtimeBadge, RunStatusBadge, StepProgress } from "../components/orchestration/RunParts";
+import { HandoffLayer, type Handoff } from "../office/HandoffLayer";
+import { OfficeMap, bubbleText } from "../office/OfficeMap";
 import { api, ApiError } from "../services/api";
+import { useRealtime } from "../services/realtime";
 import { useAuthStore } from "../stores/authStore";
 import { useKillSwitchStore } from "../stores/killSwitchStore";
 import { useMissionStore } from "../stores/missionStore";
-import type { EmployeeStatus, OfficeView } from "../types/api";
+import type { EmployeeStatus, OfficeEvent, OfficeView } from "../types/api";
 
-const POLL_MS = 10_000;
+const ONLINE_POLL_MS = 60_000; // cadangan saat real-time online
+const FEED_LIMIT = 60;
+const PREFS_KEY = "aicos.office.prefs";
+
+interface OfficePrefs {
+  fps: number;
+  lowPower: boolean | null; // null = ikuti OFFICE_LOW_POWER_MODE dari server
+}
+
+function loadPrefs(): OfficePrefs {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") as Partial<OfficePrefs>;
+    return { fps: typeof raw.fps === "number" ? raw.fps : 30, lowPower: typeof raw.lowPower === "boolean" ? raw.lowPower : null };
+  } catch {
+    return { fps: 30, lowPower: null };
+  }
+}
 
 function OfficeKillSwitch() {
   const canToggle = useAuthStore((s) => s.can("kill_switch:toggle"));
@@ -72,6 +92,11 @@ export function OfficePage() {
   const [office, setOffice] = useState<OfficeView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<string | null>(null);
+  const [events, setEvents] = useState<OfficeEvent[]>([]);
+  const [handoffs, setHandoffs] = useState<Handoff[]>([]);
+  const [prefs, setPrefs] = useState<OfficePrefs>(loadPrefs);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const reloadTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const load = useCallback(() => {
     api
@@ -83,88 +108,193 @@ export function OfficePage() {
       .catch((err) => setError(err instanceof ApiError ? err.message : "Gagal memuat AI Office."));
   }, [selectedId]);
 
-  useAutoRefresh(load, POLL_MS);
+  const loadEvents = useCallback(() => {
+    api
+      .events({ mission_id: selectedId, limit: 40 })
+      .then(setEvents)
+      .catch(() => undefined);
+  }, [selectedId]);
 
-  const everyone = office?.floors.flatMap((f) => f.rooms.flatMap((r) => r.employees.map((e) => ({ ...e, floor: f.name, room: r.name })))) ?? [];
+  useEffect(() => {
+    loadEvents();
+  }, [loadEvents]);
+
+  /** Event datang beruntun saat agent bekerja: muat ulang snapshot sekali per 400 ms. */
+  const scheduleReload = useCallback(() => {
+    clearTimeout(reloadTimer.current);
+    reloadTimer.current = setTimeout(load, 400);
+  }, [load]);
+  useEffect(() => () => clearTimeout(reloadTimer.current), []);
+
+  const onEvent = useCallback(
+    (event: OfficeEvent) => {
+      if (selectedId && event.mission_id && event.mission_id !== selectedId) return;
+      setEvents((list) => (list.some((e) => e.id === event.id) ? list : [event, ...list].slice(0, FEED_LIMIT)));
+      if (event.type === "task.handoff") {
+        const from = String(event.data.from_employee_id ?? "");
+        const to = String(event.data.to_employee_id ?? "");
+        if (from && to) setHandoffs((h) => [...h.slice(-20), { id: event.id, fromId: from, toId: to, label: event.message.replace(/^Handoff:\s*/, "") }]);
+      }
+      scheduleReload();
+    },
+    [selectedId, scheduleReload],
+  );
+
+  const realtime = useRealtime({
+    path: office?.enabled && office.realtime ? office.realtime_path : null,
+    onEvent,
+    onReconnect: () => {
+      load();
+      loadEvents();
+    },
+  });
+
+  // Polling hanya cadangan: cepat saat offline, jarang saat real-time online.
+  useAutoRefresh(load, realtime.status === "online" ? ONLINE_POLL_MS : (office?.poll_seconds ?? 10) * 1000);
+
+  const lowPower = prefs.lowPower ?? office?.low_power ?? false;
+  const fps = Math.min(prefs.fps, office?.max_fps ?? 30);
+  function updatePrefs(next: Partial<OfficePrefs>) {
+    setPrefs((p) => {
+      const merged = { ...p, ...next };
+      localStorage.setItem(PREFS_KEY, JSON.stringify(merged));
+      return merged;
+    });
+  }
+
+  const everyone = useMemo(
+    () => office?.floors.flatMap((f) => f.rooms.flatMap((r) => r.employees.map((e) => ({ ...e, floor: f.name, room: r.name })))) ?? [],
+    [office],
+  );
   const counts = everyone.reduce<Partial<Record<EmployeeStatus, number>>>((acc, e) => ({ ...acc, [e.status]: (acc[e.status] ?? 0) + 1 }), {});
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1" role="tablist" aria-label="Tampilan kantor">
-          {(["map", "list"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={view === v}
-              onClick={() => setView(v)}
-              className={`rounded-lg px-3 py-1.5 text-sm ${view === v ? "bg-indigo-500/20 text-indigo-200" : "text-slate-400 hover:bg-slate-800"}`}
-            >
-              {v === "map" ? "Peta Kantor" : "Daftar"}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex gap-1" role="tablist" aria-label="Tampilan kantor">
+            {(["map", "list"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => setView(v)}
+                className={`rounded-lg px-3 py-1.5 text-sm ${view === v ? "bg-indigo-500/20 text-indigo-200" : "text-slate-400 hover:bg-slate-800"}`}
+              >
+                {v === "map" ? "Peta Kantor" : "Daftar"}
+              </button>
+            ))}
+          </div>
+          {office?.enabled && <RealtimeBadge status={realtime.status} attempts={realtime.attempts} pollSeconds={office.poll_seconds} />}
         </div>
-        <OfficeKillSwitch />
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+          <label className="flex items-center gap-1.5">
+            <input type="checkbox" checked={lowPower} onChange={(e) => updatePrefs({ lowPower: e.target.checked })} />
+            Low Power (tanpa animasi)
+          </label>
+          <label className="flex items-center gap-1.5">
+            FPS
+            <select
+              aria-label="Batas FPS animasi"
+              value={fps}
+              disabled={lowPower}
+              onChange={(e) => updatePrefs({ fps: Number(e.target.value) })}
+              className="rounded border border-slate-700 bg-slate-950 px-1 py-0.5"
+            >
+              {[30, 15].filter((n) => n <= (office?.max_fps ?? 30)).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Link to="/production" className="text-indigo-300 hover:underline">
+            Production Monitor →
+          </Link>
+          <OfficeKillSwitch />
+        </div>
       </div>
 
       {error && <Alert>{error}</Alert>}
       {office && !office.enabled && <Alert tone="info">AI Office dinonaktifkan (OFFICE_ENABLED=false). Gunakan Employee Center.</Alert>}
 
       {office?.enabled && (
-        <>
-          <p className="text-xs text-slate-500" data-testid="office-meta">
-            {everyone.length} AI Employee ·{" "}
-            {Object.entries(counts)
-              .map(([s, n]) => `${n} ${EMPLOYEE_STATUS_LABELS[s as EmployeeStatus].toLowerCase()}`)
-              .join(", ")}{" "}
-            · status dari backend, diperbarui tiap {office.poll_seconds} detik (real-time Phase 6) · {formatDateTime(office.generated_at)}
-          </p>
-          {view === "map" ? (
-            <OfficeMap floors={office.floors} onSelect={setPanel} />
-          ) : (
-            <Card title="Daftar AI Employee">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm" data-testid="office-list">
-                  <thead className="text-xs text-slate-500">
-                    <tr>
-                      <th className="py-1 pr-2 font-normal">Nama</th>
-                      <th className="py-1 pr-2 font-normal">Lantai / Ruangan</th>
-                      <th className="py-1 pr-2 font-normal">Status</th>
-                      <th className="py-1 pr-2 font-normal">Tugas saat ini</th>
-                      <th className="py-1 font-normal">Terbuka</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/70">
-                    {everyone.map((e) => (
-                      <tr key={e.id} className="cursor-pointer hover:bg-slate-800/40" onClick={() => setPanel(e.id)}>
-                        <td className="py-1.5 pr-2">
-                          <span className="flex items-center gap-2">
-                            <Avatar code={e.code} status={e.status} executive={!!e.executive_role} size={28} />
-                            <button type="button" className="text-left text-slate-200 hover:underline" onClick={() => setPanel(e.id)}>
-                              {e.name}
-                              <span className="block text-xs text-slate-500">{e.title}</span>
-                            </button>
-                          </span>
-                        </td>
-                        <td className="py-1.5 pr-2 text-slate-400">
-                          {e.floor} / {e.room}
-                        </td>
-                        <td className="py-1.5 pr-2">
-                          <EmployeeStatusBadge status={e.status} />
-                        </td>
-                        <td className="py-1.5 pr-2 text-slate-300">{e.current_task ?? "—"}</td>
-                        <td className="py-1.5 text-slate-400">{e.open_tasks}</td>
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="min-w-0 space-y-2">
+            <p className="text-xs text-slate-500" data-testid="office-meta">
+              {everyone.length} AI Employee ·{" "}
+              {Object.entries(counts)
+                .map(([s, n]) => `${n} ${EMPLOYEE_STATUS_LABELS[s as EmployeeStatus].toLowerCase()}`)
+                .join(", ")}{" "}
+              · status dari backend · snapshot {formatDateTime(office.generated_at)}
+            </p>
+            {view === "map" ? (
+              <div className="relative" ref={mapRef}>
+                <OfficeMap floors={office.floors} onSelect={setPanel} animate={!lowPower} />
+                <HandoffLayer containerRef={mapRef} handoffs={handoffs} maxFps={fps} enabled={!lowPower} />
+              </div>
+            ) : (
+              <Card title="Daftar AI Employee">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm" data-testid="office-list">
+                    <thead className="text-xs text-slate-500">
+                      <tr>
+                        <th className="py-1 pr-2 font-normal">Nama</th>
+                        <th className="py-1 pr-2 font-normal">Lantai / Ruangan</th>
+                        <th className="py-1 pr-2 font-normal">Status</th>
+                        <th className="py-1 pr-2 font-normal">Sedang dikerjakan</th>
+                        <th className="py-1 pr-2 font-normal">Provider</th>
+                        <th className="py-1 font-normal">Terbuka</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70">
+                      {everyone.map((e) => (
+                        <tr key={e.id} className="cursor-pointer hover:bg-slate-800/40" onClick={() => setPanel(e.id)}>
+                          <td className="py-1.5 pr-2">
+                            <span className="flex items-center gap-2">
+                              <Avatar code={e.code} status={e.status} executive={!!e.executive_role} size={28} />
+                              <button type="button" className="text-left text-slate-200 hover:underline" onClick={() => setPanel(e.id)}>
+                                {e.name}
+                                <span className="block text-xs text-slate-500">{e.title}</span>
+                              </button>
+                            </span>
+                          </td>
+                          <td className="py-1.5 pr-2 text-slate-400">
+                            {e.floor} / {e.room}
+                          </td>
+                          <td className="py-1.5 pr-2">
+                            <span className="flex flex-col gap-1">
+                              <EmployeeStatusBadge status={e.status} />
+                              {e.run_status && <RunStatusBadge status={e.run_status} />}
+                            </span>
+                          </td>
+                          <td className="py-1.5 pr-2 text-slate-300">
+                            {bubbleText(e) ?? e.current_task ?? "—"}
+                            {e.step_total > 0 && <StepProgress index={e.step_index} total={e.step_total} />}
+                          </td>
+                          <td className="py-1.5 pr-2">
+                            <ProviderLabel provider={e.provider} model={e.model} mock={e.provider_mock} />
+                          </td>
+                          <td className="py-1.5 text-slate-400">{e.open_tasks}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
+          </div>
+          <aside className="space-y-2" aria-label="Activity Feed">
+            <Card title="Activity Feed">
+              <div className="max-h-[70vh] overflow-y-auto pr-1">
+                <ActivityFeed events={events} emptyText="Belum ada aktivitas. Jalankan misi dari Production Monitor." />
               </div>
             </Card>
-          )}
-        </>
+          </aside>
+        </div>
       )}
-      {panel && <EmployeeDetailPanel employeeId={panel} onClose={() => setPanel(null)} onChanged={load} />}
+      {panel && <EmployeeDetailPanel employeeId={panel} onClose={() => setPanel(null)} onChanged={load} liveEvents={events} />}
     </div>
   );
 }

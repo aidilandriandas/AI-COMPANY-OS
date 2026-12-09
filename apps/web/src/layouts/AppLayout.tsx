@@ -17,7 +17,9 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   "/brain": { title: "Brain Explorer", subtitle: "Otak permanen perusahaan — kompatibel Obsidian, tetap ada saat provider AI diganti" },
   "/audit": { title: "Audit Log", subtitle: "Catatan semua tindakan penting — tidak dapat diubah atau dihapus" },
   "/employees": { title: "Employee Center", subtitle: "AI Employees, Executive Layer, dan Agent Template Library" },
-  "/office": { title: "AI Office", subtitle: "Kantor visual dari data misi — status nyata dari backend" },
+  "/office": { title: "AI Office", subtitle: "Kantor visual real-time — status, handoff, dan aktivitas nyata dari backend" },
+  "/production": { title: "Production Monitor", subtitle: "Antrean, task run, progres, error, dan retry runtime agent" },
+  "/workflow": { title: "Workflow Studio", subtitle: "Tahap workflow misi, agent per tahap, langkah eksekusi, dan retry" },
   "/account": { title: "Akun Saya", subtitle: "Password dan sesi login" },
 };
 

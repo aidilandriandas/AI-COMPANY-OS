@@ -1,5 +1,5 @@
 # Perintah singkat untuk Linux/macOS (Windows: lihat scripts/windows/*.ps1)
-.PHONY: help setup dev infra backend frontend stop migrate manager users test test-backend test-frontend lint build
+.PHONY: help setup dev infra backend worker frontend stop migrate manager users test test-backend test-frontend lint build
 
 help: ## Tampilkan daftar perintah
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -7,7 +7,7 @@ help: ## Tampilkan daftar perintah
 setup: ## Setup sekali: dependency, .env, Docker, migrasi, akun Manager
 	scripts/linux/setup.sh
 
-dev: ## Jalankan infrastruktur + backend + frontend
+dev: ## Jalankan infrastruktur + backend + worker + frontend
 	scripts/linux/dev.sh
 
 infra: ## Jalankan PostgreSQL + Redis
@@ -15,6 +15,9 @@ infra: ## Jalankan PostgreSQL + Redis
 
 backend: ## Jalankan backend saja
 	scripts/linux/start-backend.sh
+
+worker: ## Jalankan worker Celery orkestrasi saja
+	scripts/linux/start-worker.sh
 
 frontend: ## Jalankan frontend saja
 	scripts/linux/start-frontend.sh

@@ -10,8 +10,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import CURRENT_PHASE, Settings
-from backend.app.models import ActionRequest, AiEmployee, Mission, MissionPlan
+from backend.app.models import ActionRequest, AiEmployee, Mission, MissionPlan, TaskRun
 from backend.app.models.mission import MISSION_STATUSES
+from backend.app.models.orchestration import ACTIVE_RUN_STATUSES
 from backend.app.schemas.dashboard import (
     DashboardScope,
     DashboardSummary,
@@ -25,7 +26,6 @@ from backend.app.services.policy import KILL_SWITCH_LEVELS, kill_switch_state
 from backend.app.services.runtime_settings import effective_settings
 
 _PENDING_METRICS: tuple[tuple[str, str, int, str], ...] = (
-    ("production_jobs", "Production Jobs", 6, "Antrean & orchestration dibangun di Phase 6."),
     ("cost_today", "Biaya Hari Ini", 10, "Pencatatan biaya & Budget Engine dibangun di Phase 10."),
 )
 
@@ -69,6 +69,11 @@ def build_dashboard_summary(
         )
     employee_total = db.scalar(employee_stmt) or 0
 
+    jobs_stmt = select(func.count()).select_from(TaskRun).where(TaskRun.status.in_(ACTIVE_RUN_STATUSES))
+    if mission:
+        jobs_stmt = jobs_stmt.where(TaskRun.mission_id == mission.id)
+    jobs_active = db.scalar(jobs_stmt) or 0
+
     active = sum(c for s, c in status_counts.items() if s != "archived")
     metrics = [
         Metric(
@@ -94,7 +99,14 @@ def build_dashboard_summary(
             label="AI Employees",
             value=employee_total,
             available=True,
-            note="Employee aktif (tidak nonaktif), termasuk Executive Layer. Eksekusi kerja: Phase 6.",
+            note="Employee aktif (tidak nonaktif), termasuk Executive Layer.",
+        ),
+        Metric(
+            key="production_jobs",
+            label="Production Jobs",
+            value=jobs_active,
+            available=True,
+            note="Task run aktif (antre, berjalan, dijeda, menunggu approval). Detail: Production Monitor.",
         ),
     ] + [
         Metric(key=key, label=label, value=None, available=False, available_in_phase=phase, note=note)

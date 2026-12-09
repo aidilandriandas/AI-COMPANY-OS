@@ -10,7 +10,7 @@ import { EmployeeStatusBadge, RISK_LEVELS, RiskBadge, TASK_STATUS_LABELS } from 
 const inputClass = "rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-slate-100 outline-none focus:border-indigo-400";
 const OPEN = new Set(["todo", "assigned", "in_progress", "waiting"]);
 
-/** Tim misi + tugas. Penugasan oleh Manager; eksekusi oleh agent dibangun di Phase 6. */
+/** Tim misi + tugas. Penugasan oleh Manager; eksekusi oleh runtime agent (Jalankan → Production Monitor). */
 export function TaskBoard({ mission, refreshKey = 0 }: { mission: Mission; refreshKey?: number }) {
   const canManage = useAuthStore((s) => s.can("missions:manage"));
   const [tasks, setTasks] = useState<Task[] | null>(null);
@@ -144,7 +144,12 @@ export function TaskBoard({ mission, refreshKey = 0 }: { mission: Mission; refre
                       )}
                     </td>
                     <td className="py-1.5 pr-2 text-xs text-slate-300">{TASK_STATUS_LABELS[t.status]}</td>
-                    <td className="py-1.5 text-right">
+                    <td className="space-x-1 py-1.5 text-right">
+                      {canManage && t.status === "assigned" && mission.status === "running" && (
+                        <Button variant="primary" disabled={busy} aria-label={`Jalankan tugas ${t.title}`} onClick={() => void act(() => api.runs.startTask(t.id))}>
+                          ▶ Jalankan
+                        </Button>
+                      )}
                       {canManage && OPEN.has(t.status) && (
                         <Button
                           variant="danger"

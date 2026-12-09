@@ -477,6 +477,9 @@ def approve_plan(
     plan.decided_at = now
     plan.decision_note = note.strip()[:2000]
     previous = mission.status
+    # workflow aktif misi = workflow rencana yang di-approve (dijalankan runtime, diubah di Workflow Studio)
+    mission.workflow = [dict(s) for s in plan.plan.get("workflow", [])]
+    mission.workflow_version = (mission.workflow_version or 0) + 1
     if mission.status in ("draft", "waiting_approval"):
         mission.status = "running"
         mission.started_at = mission.started_at or now

@@ -1,7 +1,8 @@
-"""AI Office v1: tata letak kantor dari DATA misi (lantai = misi, ruangan = departemen).
+"""AI Office v2: tata letak kantor dari DATA misi (lantai = misi, ruangan = departemen).
 
-Status avatar berasal dari status employee di backend, bukan animasi acak. Phase 5 memakai polling;
-event real-time (WebSocket/SSE) dibangun bersama runtime agent di Phase 6.
+Status avatar berasal dari status employee & task run di backend, bukan animasi acak. Pembaruan
+langsung dikirim lewat WebSocket (event bus Redis); snapshot ini dimuat ulang saat ada event dan
+sebagai cadangan polling bila koneksi real-time terputus.
 """
 
 from __future__ import annotations
@@ -13,10 +14,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import Settings
-from backend.app.models import AiEmployee, Department, Mission, Task
+from backend.app.models import AiEmployee, Department, Mission, Task, TaskRun
+from backend.app.models.orchestration import ACTIVE_RUN_STATUSES
 from backend.app.schemas.company import OfficeEmployee, OfficeFloor, OfficeOut, OfficeRoom
 from backend.app.services.policy import kill_switch_state
 from backend.app.services.tasks import OPEN_STATUSES
+from integrations.llm.registry import is_mock_provider
 
 POLL_SECONDS = 10
 
@@ -44,8 +47,44 @@ def _current_tasks(db: Session, employee_ids: list[uuid.UUID]) -> dict[uuid.UUID
     return result
 
 
-def _brief(e: AiEmployee, tasks: dict[uuid.UUID, tuple[int, str | None]]) -> OfficeEmployee:
+RunInfo = dict[uuid.UUID, TaskRun]
+
+
+def _runs(db: Session) -> tuple[RunInfo, dict[uuid.UUID, str]]:
+    """Run aktif per employee (yang berjalan diutamakan) + handoff note terakhir per employee."""
+    priority = {"running": 0, "pausing": 1, "waiting_approval": 2, "paused": 3, "queued": 4}
+    active: RunInfo = {}
+    for run in db.scalars(select(TaskRun).where(TaskRun.status.in_(ACTIVE_RUN_STATUSES))):
+        if run.employee_id is None:
+            continue
+        prev = active.get(run.employee_id)
+        if prev is None or priority[run.status] < priority[prev.status]:
+            active[run.employee_id] = run
+    handoffs: dict[uuid.UUID, str] = {}
+    for run in db.scalars(
+        select(TaskRun)
+        .where(TaskRun.status == "succeeded", TaskRun.handoff_note != "")
+        .order_by(TaskRun.finished_at.desc())
+        .limit(200)
+    ):
+        if run.employee_id is not None and run.employee_id not in handoffs:
+            handoffs[run.employee_id] = run.handoff_note
+    return active, handoffs
+
+
+def _brief(
+    e: AiEmployee,
+    tasks: dict[uuid.UUID, tuple[int, str | None]],
+    runs: RunInfo | None = None,
+    handoffs: dict[uuid.UUID, str] | None = None,
+) -> OfficeEmployee:
     open_tasks, current = tasks.get(e.id, (0, None))
+    run = (runs or {}).get(e.id)
+    if run is not None:
+        current = run.task.title
+    step_name = ""
+    if run is not None and run.current_step:
+        step_name = next((s["name"] for s in run.steps if s["key"] == run.current_step), run.current_step)
     return OfficeEmployee(
         id=e.id,
         code=e.code,
@@ -57,15 +96,31 @@ def _brief(e: AiEmployee, tasks: dict[uuid.UUID, tuple[int, str | None]]) -> Off
         open_tasks=open_tasks,
         current_task=current,
         provider=e.provider,
+        model=e.model,
+        provider_mock=is_mock_provider(e.provider),
+        mission_id=e.mission_id,
+        run_id=run.id if run else None,
+        run_status=run.status if run else None,
+        step_index=run.step_index if run else 0,
+        step_total=len(run.steps) if run else 0,
+        current_step=step_name,
+        last_handoff=(handoffs or {}).get(e.id, "")[:1500],
     )
 
 
 def build_office(db: Session, settings: Settings, mission_id: uuid.UUID | None = None) -> OfficeOut:
     ks = kill_switch_state(db, settings)
+    realtime = settings.office_realtime_transport == "websocket"
+    common = {
+        "realtime": realtime,
+        "realtime_path": "/api/v1/realtime/ws" if realtime else None,
+        "max_fps": settings.office_max_fps,
+        "low_power": settings.office_low_power_mode,
+    }
     if not settings.office_enabled:
         return OfficeOut(
             enabled=False,
-            realtime=False,
+            **common,
             poll_seconds=POLL_SECONDS,
             kill_switch_active=ks.active,
             floors=[],
@@ -73,6 +128,7 @@ def build_office(db: Session, settings: Settings, mission_id: uuid.UUID | None =
         )
     employees = list(db.scalars(select(AiEmployee)))
     tasks = _current_tasks(db, [e.id for e in employees])
+    runs, handoffs = _runs(db)
     departments = {d.id: d for d in db.scalars(select(Department))}
 
     stmt = select(Mission).where(Mission.status != "archived").order_by(Mission.created_at)
@@ -97,7 +153,7 @@ def build_office(db: Session, settings: Settings, mission_id: uuid.UUID | None =
                     key="executive",
                     name="Executive",
                     department_id=None,
-                    employees=[_brief(e, tasks) for e in execs],
+                    employees=[_brief(e, tasks, runs, handoffs) for e in execs],
                 )
             ],
         )
@@ -132,7 +188,8 @@ def build_office(db: Session, settings: Settings, mission_id: uuid.UUID | None =
                         name=departments[dept_id].name if dept_id in departments else "Umum",
                         department_id=dept_id,
                         employees=[
-                            _brief(e, tasks) for e in sorted(members, key=lambda x: (x.title, x.code))
+                            _brief(e, tasks, runs, handoffs)
+                            for e in sorted(members, key=lambda x: (x.title, x.code))
                         ],
                     )
                     for dept_id, members in ordered
@@ -143,7 +200,7 @@ def build_office(db: Session, settings: Settings, mission_id: uuid.UUID | None =
         floor.level = len(floors) - index  # Executive paling atas
     return OfficeOut(
         enabled=True,
-        realtime=False,
+        **common,
         poll_seconds=POLL_SECONDS,
         kill_switch_active=ks.active,
         floors=floors,

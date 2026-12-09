@@ -23,9 +23,11 @@ from backend.app.api.auth_routes import router as auth_router
 from backend.app.api.brain_routes import router as brain_router
 from backend.app.api.company_routes import router as company_router
 from backend.app.api.mission_routes import router as mission_router
+from backend.app.api.orchestration_routes import router as orchestration_router
 from backend.app.api.routes import router
 from backend.app.core.config import APP_VERSION, get_settings
 from backend.app.core.logging import configure_logging
+from backend.app.realtime.ws import router as realtime_router
 from backend.app.services.brain.service import BrainError, BrainService
 from backend.app.services.errors import DomainError
 from brain_engine.vault.structure import initialize_vault
@@ -107,6 +109,25 @@ def create_app() -> FastAPI:
             logger.warning(
                 "Gagal menyinkronkan template/Executive Layer (database belum siap?)", exc_info=True
             )
+        if settings.app_env != "test":
+            try:
+                from ai_engine.orchestrator.runtime import setup_checkpointer
+
+                await asyncio.to_thread(setup_checkpointer, settings.database_url)
+                if settings.orchestrator_queue == "thread":
+                    from backend.app.database.session import get_session_factory
+                    from backend.app.services.orchestration import recover_stale_runs
+
+                    def _recover() -> int:
+                        with get_session_factory()() as db:
+                            # satu proses: run `running` saat start PASTI terputus
+                            return recover_stale_runs(db, settings, stale_seconds=0)
+
+                    recovered = await asyncio.to_thread(_recover)
+                    if recovered:
+                        logger.info("Run terputus dipulihkan dari checkpoint: %d", recovered)
+            except Exception:  # noqa: BLE001
+                logger.warning("Checkpointer LangGraph belum siap (database belum siap?)", exc_info=True)
         sync_task = None
         if settings.app_env != "test":
             sync_task = asyncio.create_task(_brain_sync_loop(settings))
@@ -182,6 +203,8 @@ def create_app() -> FastAPI:
     app.include_router(brain_router)
     app.include_router(mission_router)
     app.include_router(company_router)
+    app.include_router(orchestration_router)
+    app.include_router(realtime_router)
     return app
 
 

@@ -6,6 +6,15 @@ import type {
   EmployeeProfileInput,
   MissionPlan,
   OfficeView,
+  OfficeEvent,
+  EmployeeMessage,
+  MissionRunResult,
+  QueueStatus,
+  RunAction,
+  TaskRun,
+  TaskRunDetail,
+  WorkflowStageDef,
+  WorkflowView,
   PlanApproved,
   PlanUpdate,
   Task,
@@ -111,6 +120,14 @@ function queryString(params: Record<string, string | number | undefined | null>)
     if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
   }
   return query.toString();
+}
+
+/** URL WebSocket backend (ws/wss) untuk path API. Token TIDAK ditaruh di URL — dikirim sebagai pesan pertama. */
+export function websocketUrl(path: string): string {
+  const base = API_BASE || window.location.origin;
+  const url = new URL(path, base.endsWith("/") ? base : `${base}/`);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.toString();
 }
 
 let refreshInFlight: Promise<boolean> | null = null;
@@ -304,6 +321,41 @@ export const api = {
   },
 
   office: (missionId?: string | null) => request<OfficeView>(`/api/v1/office?${queryString({ mission_id: missionId })}`),
+
+  runs: {
+    list: (params: { mission_id?: string | null; employee_id?: string; task_id?: string; status?: string; limit?: number } = {}) =>
+      request<TaskRun[]>(`/api/v1/runs?${queryString(params)}`),
+    get: (id: string) => request<TaskRunDetail>(`/api/v1/runs/${id}`),
+    control: (id: string, action: RunAction) => request<TaskRunDetail>(`/api/v1/runs/${id}/${action}`, { method: "POST" }),
+    startTask: (taskId: string) => request<TaskRun>(`/api/v1/tasks/${taskId}/run`, { method: "POST" }),
+    startMission: (missionId: string) => request<MissionRunResult>(`/api/v1/missions/${missionId}/run`, { method: "POST" }),
+  },
+
+  orchestration: {
+    status: () => request<QueueStatus>("/api/v1/orchestration/status"),
+    recover: () => request<{ recovered: number }>("/api/v1/orchestration/recover", { method: "POST" }),
+  },
+
+  events: (params: { mission_id?: string | null; employee_id?: string; limit?: number } = {}) =>
+    request<OfficeEvent[]>(`/api/v1/events?${queryString(params)}`),
+
+  messages: {
+    list: (employeeId: string) => request<EmployeeMessage[]>(`/api/v1/employees/${employeeId}/messages`),
+    send: (employeeId: string, body: string, taskId?: string | null) =>
+      request<{ instruction: EmployeeMessage; reply: EmployeeMessage }>(`/api/v1/employees/${employeeId}/messages`, {
+        method: "POST",
+        body: { body, task_id: taskId ?? null },
+      }),
+  },
+
+  workflow: {
+    get: (missionId: string) => request<WorkflowView>(`/api/v1/missions/${missionId}/workflow`),
+    save: (missionId: string, stages: WorkflowStageDef[], baseVersion: number) =>
+      request<WorkflowView>(`/api/v1/missions/${missionId}/workflow`, {
+        method: "PUT",
+        body: { stages, base_version: baseVersion },
+      }),
+  },
 
   users: () => request<UserRecord[]>("/api/v1/users"),
   roles: () => request<RoleRecord[]>("/api/v1/roles"),

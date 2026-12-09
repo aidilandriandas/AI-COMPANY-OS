@@ -161,7 +161,7 @@ juga di service: aktor `agent`/`system` selalu ditolak (403 + audit).
 | POST | `/api/v1/mission-templates/import` | `{"content", "key"?}` → template misi kustom |
 | GET | `/api/v1/employees?mission_id=&include_executive=&include_disabled=` | Employee + `provider_state` (`MOCK`), `open_tasks`, `brain_note_exists` |
 | POST | `/api/v1/employees` | `{"mission_id", "template_key", "department_name"?, "name"?}` → rekrut + catatan `02-agents/<kode>.md` |
-| GET/PUT | `/api/v1/employees/{id}` | Ubah profil; `provider` selain `mock` → `422` (`supported`) |
+| GET/PUT | `/api/v1/employees/{id}` | Ubah profil; `provider` selain `mock`/`mock-alt` → `422` (`supported`). Phase 6: ganti provider dicatat di Decision Log |
 | POST | `/api/v1/employees/{id}/enabled` | `{"enabled"}`; Executive Layer → `409`; nonaktif melepas tugas terbuka |
 | POST | `/api/v1/employees/{id}/brain-note` | Tulis catatan Brain bila belum ada → `created`/`existing` |
 | GET/POST | `/api/v1/missions/{id}/plans` | Riwayat / AI CEO (MOCK) menyusun rencana. Misi paused/completed/archived atau diblokir policy → `409` |
@@ -173,6 +173,34 @@ juga di service: aktor `agent`/`system` selalu ditolak (403 + audit).
 | POST | `/api/v1/tasks/{id}/assign` | `{"assignee_id" \| null}` (hanya `todo`/`assigned`) |
 | POST | `/api/v1/tasks/{id}/cancel` | Batalkan tugas terbuka |
 | GET | `/api/v1/office?mission_id=` | Lantai/ruangan/meja + status nyata; `enabled=false` bila `OFFICE_ENABLED=false` |
+
+## Orkestrasi, Event Real-time, Talk to Employee, Workflow Studio (Phase 6)
+
+Baca = `missions:read`; ubah/jalankan = `missions:manage`. Aktor agent/sistem tidak bisa memanggil aksi Manager.
+
+| Method | Path | Keterangan |
+|---|---|---|
+| POST | `/api/v1/tasks/{id}/run` | `{"auto_continue"?}` → run `queued` (201). Sudah ada run aktif / misi tidak berjalan / Kill Switch / policy blokir → `409` |
+| POST | `/api/v1/missions/{id}/run` | Menjalankan tugas yang siap sesuai urutan tahap → `{"started": [...], "skipped": [...]}` |
+| GET | `/api/v1/runs?mission_id=&employee_id=&status=&active=&limit=` | Daftar run (status, progres langkah, provider + `provider_mock`) |
+| GET | `/api/v1/runs/{id}` | Detail + langkah, output tiap langkah (dari checkpoint), aksi yang tersedia |
+| POST | `/api/v1/runs/{id}/pause\|resume\|retry\|cancel` | Kontrol run; transisi tidak sah → `409` |
+| GET | `/api/v1/orchestration/status` | Backend antrean, worker Celery online (ping nyata), concurrency, panjang antrean, jumlah per status, run macet |
+| POST | `/api/v1/orchestration/recover` | Pulihkan run macet (heartbeat basi) → antre ulang dari checkpoint |
+| GET | `/api/v1/events?mission_id=&limit=` | Riwayat event (Activity Feed) |
+| GET/POST | `/api/v1/employees/{id}/messages` | Talk to Employee. POST `{"content", "task_id"?}` → pesan + `status` (`queued`, `escalated`, `blocked`) |
+| GET/PUT | `/api/v1/missions/{id}/workflow` | Workflow Studio. PUT `{"base_version", "stages": [...]}`; versi lama → `409`; tahap R3+ terkunci, risiko tidak boleh diturunkan, peran harus employee yang direkrut → `422` |
+
+### WebSocket `/api/v1/realtime/ws`
+
+1. Klien membuka koneksi lalu dalam 5 detik mengirim `{"type": "auth", "token": "<access token>"}` (token **tidak** di URL).
+2. Server membalas `{"type": "ready"}`; lalu mengirim `{"type": "event", "event": {...}}` untuk setiap event.
+3. `{"type": "ping"}` → `{"type": "pong"}`; `{"type": "auth", ...}` lagi untuk memperbarui token sebelum kedaluwarsa.
+4. Kode tutup: `4401` token hilang/tidak sah/kedaluwarsa, `4403` tanpa `missions:read`, `1011` Redis tidak tersedia.
+
+Tipe event: `run.queued`, `run.started`, `run.step`, `run.succeeded`, `run.failed`, `run.paused`, `run.retry`,
+`run.recovered`, `task.handoff`, `approval.requested`, `approval.granted`, `approval.rejected`, `provider.switched`,
+`message.received`, `message.replied`, `employee.disabled`, `workflow.updated`.
 
 ## CLI administrasi
 

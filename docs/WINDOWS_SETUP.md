@@ -65,10 +65,14 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\create-manager.ps1 -Use
 
 ## 3. Menjalankan aplikasi
 
-Pastikan Docker Desktop menyala. Buka dua jendela PowerShell:
+Pastikan Docker Desktop menyala. Buka tiga jendela PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\windows\start-backend.ps1
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\start-worker.ps1
 ```
 
 ```powershell
@@ -77,6 +81,8 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\start-frontend.ps1
 
 - Dashboard: http://127.0.0.1:5173 — login dengan akun Manager.
 - API docs (Swagger): http://127.0.0.1:8000/api/docs
+- Worker Celery (jendela kedua) menjalankan pekerjaan AI Employee; di Windows memakai `--pool=solo`. Tanpa worker,
+  run tetap "Antre". Alternatif tanpa worker terpisah: `ORCHESTRATOR_QUEUE=thread` di `.env`.
 - Health check publik: http://127.0.0.1:8000/api/v1/health/ready (detail lengkap ada di dashboard setelah login)
 
 Saat backend pertama kali berjalan, folder `brain\` (vault Brain) dan `storage\` dibuat otomatis.

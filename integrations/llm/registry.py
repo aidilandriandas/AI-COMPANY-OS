@@ -13,13 +13,21 @@ from typing import Literal
 ProviderState = Literal["MOCK", "NOT_CONFIGURED", "NOT_IMPLEMENTED"]
 
 SUPPORTED_PROVIDERS: dict[str, set[str]] = {
-    "ai": {"mock"},
+    "ai": {"mock", "mock-alt"},
     "embedding": {"mock"},
     "search": {"mock"},
     "tts": {"mock"},
     "image": {"mock"},
     "video": {"mock"},
 }
+
+#: Provider tiruan. `mock-alt` = mock kedua (gaya keluaran berbeda) untuk menguji ganti provider di
+#: tengah tugas tanpa biaya. Keduanya selalu berlabel MOCK di UI.
+MOCK_PROVIDERS: frozenset[str] = frozenset({"mock", "mock-alt"})
+
+
+def is_mock_provider(name: str) -> bool:
+    return (name or "").strip().lower() in MOCK_PROVIDERS
 
 
 @dataclass(frozen=True)
@@ -32,9 +40,9 @@ class ProviderStatus:
 
 def provider_status(kind: str, provider: str, has_api_key: bool = False) -> ProviderStatus:
     name = (provider or "").strip().lower()
-    if name == "mock":
+    if name == "mock" or (name in MOCK_PROVIDERS and name in SUPPORTED_PROVIDERS.get(kind, set())):
         return ProviderStatus(
-            kind, "mock", "MOCK", "Mock provider: tanpa biaya, tidak terhubung ke layanan nyata."
+            kind, name, "MOCK", "Mock provider: tanpa biaya, tidak terhubung ke layanan nyata."
         )
     if not name:
         return ProviderStatus(kind, "", "NOT_CONFIGURED", "Provider belum diisi.")

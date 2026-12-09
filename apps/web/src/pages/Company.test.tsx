@@ -49,15 +49,15 @@ const task: Task = {
 };
 
 const office: OfficeView = {
-  enabled: true, realtime: false, poll_seconds: 10, kill_switch_active: false, generated_at: "2026-12-09T02:00:00Z",
+  enabled: true, realtime: false, realtime_path: null, max_fps: 30, low_power: false, poll_seconds: 10, kill_switch_active: false, generated_at: "2026-12-09T02:00:00Z",
   floors: [
     { key: "executive", name: "Lantai Eksekutif", level: 2, mission_id: null, mission_slug: null, mission_status: null, kill_switch: false,
       rooms: [{ key: "executive", name: "Executive", department_id: null, employees: [
-        { id: "e1", code: "ai-ceo", name: "Arsa", title: "AI CEO", status: "idle", status_message: "", executive_role: "ceo", open_tasks: 0, current_task: null, provider: "mock" },
+        { id: "e1", code: "ai-ceo", name: "Arsa", title: "AI CEO", status: "idle", status_message: "", executive_role: "ceo", open_tasks: 0, current_task: null, provider: "mock", model: "mock-default", provider_mock: true, mission_id: null, run_id: null, run_status: null, step_index: 0, step_total: 0, current_step: "", last_handoff: "" },
       ] }] },
     { key: "sejarah", name: "Konten Sejarah", level: 1, mission_id: "m1", mission_slug: "sejarah", mission_status: "running", kill_switch: false,
       rooms: [{ key: "creative", name: "Creative", department_id: "d1", employees: [
-        { id: "e2", code: "sejarah-scriptwriter", name: "Bima", title: "Scriptwriter", status: "idle", status_message: "", executive_role: null, open_tasks: 1, current_task: "Tulis naskah", provider: "mock" },
+        { id: "e2", code: "sejarah-scriptwriter", name: "Bima", title: "Scriptwriter", status: "idle", status_message: "", executive_role: null, open_tasks: 1, current_task: "Tulis naskah", provider: "mock", model: "mock-default", provider_mock: true, mission_id: "m1", run_id: null, run_status: null, step_index: 0, step_total: 0, current_step: "", last_handoff: "" },
       ] }] },
   ],
 };
@@ -109,6 +109,10 @@ function routes(extra: Record<string, Handler> = {}): Record<string, Handler> {
     "GET /api/v1/tasks": () => json(200, [task]),
     "GET /api/v1/missions/m1/tasks": () => json(200, [task]),
     "GET /api/v1/missions/m1/plans": () => json(200, []),
+    "GET /api/v1/runs": () => json(200, []),
+    "GET /api/v1/events": () => json(200, []),
+    "GET /api/v1/employees/e1/messages": () => json(200, []),
+    "GET /api/v1/employees/e2/messages": () => json(200, []),
     ...extra,
   };
 }

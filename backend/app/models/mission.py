@@ -82,6 +82,9 @@ class Mission(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: Workflow aktif misi (disalin dari Mission Plan saat approve; diubah lewat Workflow Studio).
+    workflow: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    workflow_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     template: Mapped[MissionTemplate | None] = relationship(lazy="joined")
     kpis: Mapped[list[MissionKpi]] = relationship(
