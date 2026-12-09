@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Logo orisinal AI Company OS: gedung kantor bergaya sederhana + titik status. -->
+  <rect x="48" y="48" width="928" height="928" rx="220" fill="#1e1b4b"/>
+  <rect x="48" y="48" width="928" height="928" rx="220" fill="none" stroke="#6366f1" stroke-width="28"/>
+  <rect x="300" y="250" width="424" height="560" rx="40" fill="#312e81"/>
+  <g fill="#a5b4fc">
+    <rect x="360" y="320" width="100" height="80" rx="16"/>
+    <rect x="564" y="320" width="100" height="80" rx="16"/>
+    <rect x="360" y="450" width="100" height="80" rx="16"/>
+    <rect x="564" y="450" width="100" height="80" rx="16"/>
+  </g>
+  <rect x="452" y="620" width="120" height="190" rx="24" fill="#6366f1"/>
+  <circle cx="724" cy="270" r="74" fill="#34d399" stroke="#1e1b4b" stroke-width="24"/>
+</svg>
