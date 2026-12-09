@@ -5,6 +5,9 @@ Provider:
 * ``mock`` / ``mock-alt`` — deterministik, tanpa biaya, keluaran berlabel ``[MOCK ...]``.
 * ``anthropic`` — Claude lewat SDK resmi ``anthropic`` (Messages API). API key HANYA dibaca dari
   ``.env`` backend (``ANTHROPIC_API_KEY``); tidak pernah dikirim ke frontend.
+* ``gemini`` — Gemini lewat SDK resmi ``google-genai`` (Gemini Developer API). API key HANYA di ``.env``
+  backend (``GEMINI_API_KEY``). Harga per model diisi Manager di ``GEMINI_PRICES`` dari halaman harga resmi
+  Google; model tanpa harga ditolak agar biaya tidak pernah tercatat 0 secara diam-diam.
 * ``ollama`` — model lokal lewat API Ollama di komputer ini (tanpa biaya, tanpa key).
 
 Kesalahan dipetakan ke dua jenis:
@@ -58,6 +61,10 @@ class LLMConfig:
     max_output_tokens: int = 16000
     #: `output_config.effort` untuk model Claude yang mendukungnya (kosong = default model)
     anthropic_effort: str = "medium"
+    gemini_api_key: str = ""
+    gemini_base_url: str = ""
+    #: Harga Gemini (USD per 1 juta token: input, output) per model, dari `.env` (GEMINI_PRICES).
+    gemini_prices: tuple[tuple[str, float, float], ...] = ()
 
 
 class ChatModel(Protocol):
@@ -278,6 +285,138 @@ def billed_usage(exc: BaseException) -> _Billed | None:
     return cause if isinstance(cause, _Billed) else None
 
 
+# --------------------------------------------------------------------------- Gemini (Google)
+
+#: finish_reason yang berarti jawaban diblokir/ditolak (bukan selesai normal)
+_GEMINI_BLOCKED = frozenset(
+    {
+        "SAFETY",
+        "PROHIBITED_CONTENT",
+        "BLOCKLIST",
+        "SPII",
+        "RECITATION",
+        "IMAGE_SAFETY",
+        "MALFORMED_FUNCTION_CALL",
+    }
+)
+
+
+def gemini_price(config: LLMConfig, model: str) -> tuple[float, float] | None:
+    for name, price_in, price_out in config.gemini_prices:
+        if name == model:
+            return price_in, price_out
+    return None
+
+
+def gemini_cost(price: tuple[float, float], input_tokens: int, output_tokens: int) -> float:
+    return round(input_tokens * price[0] / 1_000_000 + output_tokens * price[1] / 1_000_000, 6)
+
+
+def _enum_name(value: Any) -> str:
+    return str(getattr(value, "name", value) or "")
+
+
+class GeminiChatModel:
+    """Gemini lewat `client.models.generate_content` (SDK resmi google-genai, non-streaming)."""
+
+    provider = "gemini"
+
+    def __init__(self, model: str, config: LLMConfig, *, httpx_client: Any = None, attempts: int = 3) -> None:
+        self.model = (model or "").strip()
+        if not self.model:
+            raise ProviderUnavailable("Model Gemini belum diisi (mis. nama model dari Google AI Studio).")
+        price = gemini_price(config, self.model)
+        if price is None:
+            raise ProviderUnavailable(
+                f"Harga model Gemini '{self.model}' belum diisi di GEMINI_PRICES (.env backend) — "
+                "biaya tidak bisa dicatat. Salin harga input/output per 1 juta token dari halaman harga "
+                "resmi Google. "
+                "Tidak ada panggilan API."
+            )
+        if not config.gemini_api_key:
+            raise ProviderUnavailable(
+                "GEMINI_API_KEY belum diisi di .env backend. Tidak ada panggilan API yang dilakukan."
+            )
+        from google import genai
+        from google.genai import types
+
+        options: dict[str, Any] = {
+            "timeout": int(config.timeout_seconds * 1000),  # milidetik
+            # ulangi 429/5xx/timeout jaringan beberapa kali sebelum dianggap gagal sementara
+            "retry_options": types.HttpRetryOptions(attempts=attempts),
+        }
+        if config.gemini_base_url:
+            options["base_url"] = config.gemini_base_url
+        if httpx_client is not None:
+            options["httpx_client"] = httpx_client
+        self._client = genai.Client(api_key=config.gemini_api_key, http_options=types.HttpOptions(**options))
+        self._price = price
+        self._config = config
+
+    def generate(self, *, system: str, prompt: str, purpose: str, subject: str) -> ChatResult:
+        import httpx
+        import httpx2
+        from google.genai import errors, types
+
+        try:
+            response = self._client.models.generate_content(
+                model=self.model,
+                contents=prompt or subject or purpose,
+                config=types.GenerateContentConfig(
+                    system_instruction=system or None, max_output_tokens=self._config.max_output_tokens
+                ),
+            )
+        except errors.APIError as exc:
+            code = int(exc.code or 0)
+            detail = (exc.message or exc.status or "")[:300]
+            if code == 429 or code >= 500:
+                raise ProviderTransient(f"Gemini sementara tidak tersedia ({code}): {detail}") from exc
+            if code in (401, 403):
+                raise ProviderUnavailable(
+                    f"API key Gemini ditolak ({code}). Periksa GEMINI_API_KEY."
+                ) from exc
+            if code == 404:
+                raise ProviderUnavailable(f"Model Gemini '{self.model}' tidak ditemukan (404).") from exc
+            raise ProviderUnavailable(f"Gemini menolak permintaan ({code}): {detail}") from exc
+        except (httpx.TimeoutException, httpx2.TimeoutException) as exc:
+            raise ProviderTransient(
+                f"Gemini tidak menjawab dalam {self._config.timeout_seconds:.0f} detik."
+            ) from exc
+        except (httpx.HTTPError, httpx2.HTTPError) as exc:
+            raise ProviderTransient("Tidak bisa terhubung ke Gemini (jaringan).") from exc
+
+        usage = response.usage_metadata
+        input_tokens = int(getattr(usage, "prompt_token_count", 0) or 0)
+        # token "thinking" ikut dihitung sebagai output (biaya dicatat konservatif)
+        output_tokens = int(getattr(usage, "candidates_token_count", 0) or 0) + int(
+            getattr(usage, "thoughts_token_count", 0) or 0
+        )
+        cost = gemini_cost(self._price, input_tokens, output_tokens)
+        served = getattr(response, "model_version", None) or self.model
+
+        feedback = getattr(response, "prompt_feedback", None)
+        block = _enum_name(getattr(feedback, "block_reason", None))
+        candidates = response.candidates or []
+        finish = _enum_name(getattr(candidates[0], "finish_reason", None)) if candidates else ""
+        if block or finish in _GEMINI_BLOCKED or not candidates:
+            reason = block or finish or "tanpa kandidat"
+            raise ProviderUnavailable(
+                f"Gemini memblokir jawaban ({reason}). Biaya tetap tercatat."
+            ) from _Billed(served, input_tokens, output_tokens, cost)
+        text = (response.text or "").strip()
+        if finish == "MAX_TOKENS":
+            text += "\n\n(Terpotong: mencapai batas LLM_MAX_OUTPUT_TOKENS.)"
+        return ChatResult(
+            text=text,
+            provider=self.provider,
+            model=served,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            mock=False,
+            cost=cost,
+        )
+
+
 # --------------------------------------------------------------------------- Ollama (lokal)
 
 
@@ -343,6 +482,8 @@ def get_chat_model(provider: str, model: str, config: LLMConfig | None = None) -
         return MockChatModel(name, model)
     if name == "anthropic":
         return AnthropicChatModel(model, config or LLMConfig())
+    if name == "gemini":
+        return GeminiChatModel(model, config or LLMConfig())
     if name == "ollama":
         return OllamaChatModel(model, config or LLMConfig())
     raise ProviderUnavailable(

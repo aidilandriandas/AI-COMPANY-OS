@@ -19,6 +19,9 @@ def llm_config(settings: Settings) -> LLMConfig:
         timeout_seconds=settings.llm_timeout_seconds,
         max_output_tokens=settings.llm_max_output_tokens,
         anthropic_effort=settings.anthropic_effort,
+        gemini_api_key=settings.effective_gemini_key,
+        gemini_base_url=settings.gemini_base_url,
+        gemini_prices=tuple((m, p[0], p[1]) for m, p in sorted(settings.gemini_prices.items())),
     )
 
 
@@ -28,11 +31,12 @@ def chat_model(settings: Settings, provider: str, model: str) -> ChatModel:
 
 def ai_status(settings: Settings, provider: str) -> ProviderStatus:
     name = (provider or "").strip().lower()
-    has_key = (
-        bool(settings.effective_anthropic_key)
-        if name == "anthropic"
-        else bool(settings.ai_api_key.get_secret_value())
-    )
+    if name == "anthropic":
+        has_key = bool(settings.effective_anthropic_key)
+    elif name == "gemini":
+        has_key = bool(settings.effective_gemini_key)
+    else:
+        has_key = bool(settings.ai_api_key.get_secret_value())
     return provider_status("ai", name, has_key)
 
 

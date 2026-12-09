@@ -48,11 +48,14 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `LOGIN_MAX_FAILED_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` | |
 | | `PASSWORD_MIN_LENGTH` | `12` | 8–128 |
 | | `AUTH_COOKIE_SECURE` | `false` | `true` wajib untuk HTTPS (staging/production) |
-| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | LLM: `mock` / `mock-alt` (MOCK), `anthropic`, `ollama`. Provider per karyawan diatur di halaman AI Employees. Embedding/search/image/video: hanya mock |
+| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | LLM: `mock` / `mock-alt` (MOCK), `anthropic`, `gemini`, `ollama`. Provider per karyawan diatur di halaman AI Employees. Embedding/search/image/video: hanya mock |
 | | `AI_MODEL`, `AI_API_KEY` | kosong | `AI_API_KEY` dipakai sebagai key Anthropic bila `AI_PROVIDER=anthropic` dan `ANTHROPIC_API_KEY` kosong |
 | | `ANTHROPIC_API_KEY` | kosong | Key Claude. **Rahasia, hanya `.env` backend** (disensor di log, tidak pernah ke frontend/`VITE_`) |
 | | `ANTHROPIC_BASE_URL` | kosong | Opsional (proxy/gateway); kosong = API Anthropic |
 | | `ANTHROPIC_EFFORT` | `medium` | `low`…`max`; kosong = default model |
+| | `GEMINI_API_KEY` | kosong | Key Gemini (Google AI Studio). **Rahasia, hanya `.env` backend**; `AI_API_KEY` dipakai bila `AI_PROVIDER=gemini` dan ini kosong |
+| | `GEMINI_BASE_URL` | kosong | Opsional (proxy/gateway); kosong = Gemini Developer API |
+| | `GEMINI_PRICES` | kosong | JSON `{"<model>": [input, output]}` dalam USD per 1 juta token, **diisi sendiri dari halaman harga resmi Google**. Model tanpa harga ditolak (biaya tidak pernah 0 diam-diam). Token "thinking" dihitung sebagai output |
 | | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Server Ollama lokal |
 | | `LLM_TIMEOUT_SECONDS` / `LLM_MAX_OUTPUT_TOKENS` | `120` / `16000` | Per panggilan (5–900 dtk / 256–64000 token) |
 | | `EMBEDDING_MODEL` | kosong | Untuk mock: kosong = `mock-hash-v1`. Mengganti nilai memicu re-index embedding bertahap |

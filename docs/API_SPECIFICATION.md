@@ -303,8 +303,8 @@ Izin: baca keuangan/analitik/kantor = `missions:read`; ubah batas, rapat, layout
 | POST | `/api/v1/system/housekeeping/run` | Jalankan job terjadwal yang jatuh tempo sekarang |
 | GET | `/api/v1/integrations?mission_id=` | Status koneksi (AI, publishing, hosting, alat lokal) + registry tools & pemegangnya |
 
-Provider karyawan (`PUT /api/v1/employees/{id}`): `mock`, `mock-alt`, `anthropic`, `ollama`; lainnya → `422` dengan
-`supported`. `provider_state`: `MOCK` / `LOCAL` / `CONFIGURED` / `NOT_CONFIGURED`. Key tidak pernah dikirim ke klien.
+Provider karyawan (`PUT /api/v1/employees/{id}`): `mock`, `mock-alt`, `anthropic`, `gemini`, `ollama`; lainnya → `422` dengan
+`supported`. Untuk `gemini` dan `ollama` field `model` wajib diisi. `provider_state`: `MOCK` / `LOCAL` / `CONFIGURED` / `NOT_CONFIGURED`. Key tidak pernah dikirim ke klien.
 
 Bila `SERVE_FRONTEND=true` dan `apps/web/dist` ada, `GET /` dan rute SPA lain dilayani backend (satu origin);
 `/api*`, `/docs`, `/redoc`, `/openapi.json` tidak pernah tertimpa.

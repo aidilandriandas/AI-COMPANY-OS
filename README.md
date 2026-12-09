@@ -30,7 +30,7 @@ di-approve Manager** — aturan ini terkunci.
 > Agent Mind View, Memory Inbox, Pin/Lock/Arsip, Timeline, Export ZIP, **Brain Keeper**), **AI Office v3** (Meeting Room +
 > notulen, Daily Standup, Office Editor, Replay), **Monitoring & Backup** (storage, kuota, retensi dengan konfirmasi,
 > backup terjadwal database + vault), **Integrations & Tools**, **provider AI nyata** (Claude lewat API resmi Anthropic,
-> model lokal Ollama — key hanya di `.env` backend), dan **aplikasi desktop Tauri** (paket `.deb` teruji; installer
+> Gemini lewat SDK resmi Google, model lokal Ollama — key hanya di `.env` backend), dan **aplikasi desktop Tauri** (paket `.deb` teruji; installer
 > Windows lewat GitHub Actions). Berjalan di **Windows dan Linux** (lihat
 > [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)).
 
@@ -151,7 +151,7 @@ uv run python -m backend.app.cli reset-password --username manager
 | `scripts/linux`, `scripts/windows`, `Makefile` | Skrip setup, menjalankan, dan tes per sistem operasi |
 | `brain_engine` | Vault Brain: struktur, catatan, wikilink, secret scanner, versi Git, chunking |
 | `ai_engine`, `workers` | Orchestrator (LangGraph), logika Content Factory (`ai_engine/content`), worker Celery |
-| `integrations` | Adapter provider (LLM: MOCK, Anthropic, Ollama; embedding MOCK), alat media: FFmpeg, TTS lokal, visual Pillow (`integrations/media`), hosting & publishing |
+| `integrations` | Adapter provider (LLM: MOCK, Anthropic, Gemini, Ollama; embedding MOCK), alat media: FFmpeg, TTS lokal, visual Pillow (`integrations/media`), hosting & publishing |
 | `assets` | Font DejaVu (lisensi bebas) untuk visual & subtitle |
 | `infrastructure` | Docker, monitoring, deployment |
 | `storage` | File media lokal — video ada di `storage/videos/<misi>/<konten>/v<N>/` (tidak di-commit) |

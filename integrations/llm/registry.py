@@ -13,7 +13,7 @@ from typing import Literal
 ProviderState = Literal["MOCK", "LOCAL", "CONFIGURED", "NOT_CONFIGURED", "NOT_IMPLEMENTED"]
 
 SUPPORTED_PROVIDERS: dict[str, set[str]] = {
-    "ai": {"mock", "mock-alt", "anthropic", "ollama"},
+    "ai": {"mock", "mock-alt", "anthropic", "gemini", "ollama"},
     "embedding": {"mock"},
     "search": {"mock"},
     "tts": {"mock", "auto", "piper", "espeak"},
@@ -80,6 +80,16 @@ def provider_status(kind: str, provider: str, has_api_key: bool = False) -> Prov
         return ProviderStatus(
             kind, name, "NOT_CONFIGURED", "ANTHROPIC_API_KEY belum diisi di .env backend."
         )
+    if kind == "ai" and name == "gemini":
+        if has_api_key:
+            return ProviderStatus(
+                kind,
+                name,
+                "CONFIGURED",
+                "Gemini (Google) — API key ada di .env backend. Berbayar per token sesuai GEMINI_PRICES; "
+                "dicatat di Finance.",
+            )
+        return ProviderStatus(kind, name, "NOT_CONFIGURED", "GEMINI_API_KEY belum diisi di .env backend.")
     if kind == "ai" and name == "ollama":
         return ProviderStatus(
             kind, name, "LOCAL", "Ollama di komputer ini (OLLAMA_BASE_URL). Tanpa biaya, tanpa key."

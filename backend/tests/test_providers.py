@@ -187,3 +187,125 @@ def test_anthropic_key_is_backend_only(monkeypatch: pytest.MonkeyPatch) -> None:
     assert FAKE_KEY in settings.secret_values()  # disensor dari log
     status = ai_status(settings, "anthropic")
     assert status.state == "CONFIGURED" and FAKE_KEY not in status.detail
+
+
+# ------------------------------------------------------------ Gemini (transport tiruan)
+
+from integrations.llm.chat import GeminiChatModel, gemini_cost  # noqa: E402
+
+GEMINI_KEY = "AIza-test-000000000000"
+# Harga contoh untuk tes, BUKAN harga resmi
+GCFG = LLMConfig(
+    gemini_api_key=GEMINI_KEY,
+    timeout_seconds=5,
+    max_output_tokens=800,
+    gemini_prices=(("gem-test", 1.0, 4.0),),
+)
+
+
+def _gemini_body(finish: str = "STOP", **extra: object) -> dict[str, object]:
+    return {
+        "candidates": [
+            {"content": {"role": "model", "parts": [{"text": "Halo dari Gemini."}]}, "finishReason": finish}
+        ],
+        "usageMetadata": {"promptTokenCount": 1000, "candidatesTokenCount": 150, "thoughtsTokenCount": 50},
+        "modelVersion": "gem-test",
+        **extra,
+    }
+
+
+def _gemini(handler) -> GeminiChatModel:  # type: ignore[no-untyped-def]
+    client = httpx2.Client(transport=httpx2.MockTransport(handler))
+    return GeminiChatModel("gem-test", GCFG, httpx_client=client, attempts=1)
+
+
+def test_gemini_success_extracts_text_usage_and_cost() -> None:
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen["path"] = request.url.path
+        seen["key"] = request.headers.get("x-goog-api-key")
+        seen["body"] = json.loads(request.content)
+        return httpx2.Response(200, json=_gemini_body())
+
+    result = _gemini(handler).generate(system="Kamu CEO.", prompt="Rencana?", purpose="work", subject="x")
+    assert result.text == "Halo dari Gemini." and result.mock is False and result.provider == "gemini"
+    # token thinking dihitung sebagai output
+    assert (result.input_tokens, result.output_tokens) == (1000, 200)
+    assert result.cost == pytest.approx(1000 * 1.0 / 1e6 + 200 * 4.0 / 1e6)
+    assert result.cost == gemini_cost((1.0, 4.0), 1000, 200)
+    assert str(seen["path"]).endswith("/models/gem-test:generateContent")
+    assert seen["key"] == GEMINI_KEY
+    body = seen["body"]
+    assert isinstance(body, dict)
+    assert body["contents"][0]["parts"][0]["text"] == "Rencana?"
+    assert body["systemInstruction"]["parts"][0]["text"] == "Kamu CEO."
+    assert body["generationConfig"]["maxOutputTokens"] == 800
+
+
+def test_gemini_errors_are_mapped_permanent_or_transient() -> None:
+    def status(code: int, name: str):  # type: ignore[no-untyped-def]
+        body = {"error": {"code": code, "message": "nope", "status": name}}
+        return lambda request: httpx2.Response(code, json=body)
+
+    for code, name in (
+        (400, "INVALID_ARGUMENT"),
+        (401, "UNAUTHENTICATED"),
+        (403, "PERMISSION_DENIED"),
+        (404, "NOT_FOUND"),
+    ):
+        with pytest.raises(ProviderUnavailable):
+            _gemini(status(code, name)).generate(system="s", prompt="p", purpose="work", subject="x")
+    for code, name in ((429, "RESOURCE_EXHAUSTED"), (500, "INTERNAL"), (503, "UNAVAILABLE")):
+        with pytest.raises(ProviderTransient):
+            _gemini(status(code, name)).generate(system="s", prompt="p", purpose="work", subject="x")
+
+    def down(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("offline", request=request)
+
+    with pytest.raises(ProviderTransient):
+        _gemini(down).generate(system="s", prompt="p", purpose="work", subject="x")
+
+
+def test_gemini_blocked_answer_is_permanent_but_still_billed() -> None:
+    blocked = _gemini_body("SAFETY")
+    with pytest.raises(ProviderUnavailable, match="SAFETY") as info:
+        _gemini(lambda r: httpx2.Response(200, json=blocked)).generate(
+            system="s", prompt="p", purpose="work", subject="x"
+        )
+    billed = billed_usage(info.value)
+    assert billed is not None and billed.cost == gemini_cost((1.0, 4.0), 1000, 200)
+
+    prompt_blocked = {"promptFeedback": {"blockReason": "SAFETY"}, "usageMetadata": {"promptTokenCount": 10}}
+    with pytest.raises(ProviderUnavailable, match="SAFETY"):
+        _gemini(lambda r: httpx2.Response(200, json=prompt_blocked)).generate(
+            system="s", prompt="p", purpose="work", subject="x"
+        )
+
+
+def test_gemini_refuses_without_key_price_or_model_without_calling() -> None:
+    with pytest.raises(ProviderUnavailable, match="GEMINI_API_KEY"):
+        get_chat_model("gemini", "gem-test", LLMConfig(gemini_prices=(("gem-test", 1.0, 4.0),)))
+    with pytest.raises(ProviderUnavailable, match="GEMINI_PRICES"):
+        get_chat_model("gemini", "model-tanpa-harga", GCFG)
+    with pytest.raises(ProviderUnavailable, match="belum diisi"):
+        get_chat_model("gemini", "", GCFG)
+    assert provider_status("ai", "gemini").state == "NOT_CONFIGURED"
+    assert provider_status("ai", "gemini", has_api_key=True).state == "CONFIGURED"
+
+
+def test_gemini_settings_backend_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.app.core.config import Settings
+    from backend.app.services.llm import ai_status, llm_config
+
+    monkeypatch.setenv("GEMINI_API_KEY", GEMINI_KEY)
+    monkeypatch.setenv("GEMINI_PRICES", '{"gem-test": [1.0, 4.0]}')
+    settings = Settings()
+    config = llm_config(settings)
+    assert config.gemini_api_key == GEMINI_KEY and config.gemini_prices == (("gem-test", 1.0, 4.0),)
+    assert GEMINI_KEY in settings.secret_values()
+    status = ai_status(settings, "gemini")
+    assert status.state == "CONFIGURED" and GEMINI_KEY not in status.detail
+    monkeypatch.setenv("GEMINI_PRICES", "bukan json")
+    with pytest.raises(ValueError, match="GEMINI_PRICES"):
+        Settings()

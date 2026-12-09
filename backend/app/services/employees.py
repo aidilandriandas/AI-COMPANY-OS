@@ -391,14 +391,13 @@ def update_profile(
     if provider not in SUPPORTED_PROVIDERS["ai"]:
         raise ValidationFailed(
             f"Provider '{provider}' belum tersedia. Pilihan: mock, mock-alt (MOCK, gratis), "
-            "anthropic (Claude, berbayar), ollama (lokal).",
+            "anthropic (Claude, berbayar), gemini (Google, berbayar), ollama (lokal).",
             supported=sorted(SUPPORTED_PROVIDERS["ai"]),
         )
-    model = data.model.strip()[:128] or {"anthropic": DEFAULT_ANTHROPIC_MODEL, "ollama": ""}.get(
-        provider, "mock-default"
-    )
-    if provider == "ollama" and not model:
-        raise ValidationFailed("Model Ollama wajib diisi (mis. 'llama3.2').")
+    defaults = {"anthropic": DEFAULT_ANTHROPIC_MODEL, "ollama": "", "gemini": ""}
+    model = data.model.strip()[:128] or defaults.get(provider, "mock-default")
+    if provider in ("ollama", "gemini") and not model:
+        raise ValidationFailed(f"Model wajib diisi untuk provider '{provider}'.")
     changed = [
         f
         for f, old, new in (

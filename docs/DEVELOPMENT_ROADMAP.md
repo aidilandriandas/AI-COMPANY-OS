@@ -215,13 +215,14 @@ bisa diedit dari Settings.
   unduhan, housekeeping (snapshot analitik, Brain Keeper, standup, laporan mingguan, backup). Restore teruji
   (`docs/BACKUP_RESTORE.md`).
 - **Integrations & Tools** (`/integrations`): status koneksi apa adanya + registry tools per karyawan.
-- **Provider AI nyata**: Claude lewat SDK resmi Anthropic dan model lokal Ollama, dipilih per karyawan; key hanya di
+- **Provider AI nyata**: Claude lewat SDK resmi Anthropic, Gemini lewat SDK resmi Google
+  (`google-genai`, harga dari `GEMINI_PRICES`), dan model lokal Ollama, dipilih per karyawan; key hanya di
   `.env` backend; biaya dari usage × harga; error permanen vs sementara (retry).
 - **Desktop (Tauri 2)**: backend menyajikan dashboard (satu origin), jendela desktop + splash; `.deb` dibangun, dipasang,
   dan dijalankan di Linux; NSIS/MSI lewat GitHub Actions.
 - Perbaikan: status karyawan `meeting` diterima API; tes Brain yang bergantung urutan; commit Git vault menunggu
   `index.lock` milik proses lain (API & worker) alih-alih gagal.
-- Tes: 272 tes backend, 86 tes frontend (Vitest), 11 tes E2E Playwright (termasuk Phase 10: rapat via worker, standup,
+- Tes: 277 tes backend, 86 tes frontend (Vitest), 11 tes E2E Playwright (termasuk Phase 10: rapat via worker, standup,
   replay, Finance, Analytics, backup nyata, Integrations). Rincian: [TESTING.md](TESTING.md).
 
 Belum dilakukan / di luar cakupan: installer Windows belum dijalankan di Windows sungguhan; code signing; panggilan

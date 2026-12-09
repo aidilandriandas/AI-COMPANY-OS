@@ -6,13 +6,14 @@ tidak pernah dikirim ke frontend dan tidak boleh muncul di log.
 
 from __future__ import annotations
 
+import json
 import secrets
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -72,6 +73,10 @@ class Settings(BaseSettings):
     anthropic_base_url: str = ""
     anthropic_effort: Literal["", "low", "medium", "high", "xhigh", "max"] = "medium"
     ollama_base_url: str = "http://127.0.0.1:11434"
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_base_url: str = ""
+    #: JSON {"<model>": [input, output]} — USD per 1 juta token, dari halaman harga resmi Google
+    gemini_prices: Annotated[dict[str, tuple[float, float]], NoDecode] = Field(default_factory=dict)
     llm_timeout_seconds: float = Field(default=120.0, ge=5, le=900)
     llm_max_output_tokens: int = Field(default=16000, ge=256, le=64000)
     embedding_provider: str = "mock"
@@ -206,6 +211,28 @@ class Settings(BaseSettings):
             return None
         return value
 
+    @field_validator("gemini_prices", mode="before")
+    @classmethod
+    def _parse_gemini_prices(cls, value: object) -> object:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return {}
+        if isinstance(value, str):
+            try:
+                return json.loads(value)
+            except json.JSONDecodeError as exc:
+                raise ValueError(
+                    'GEMINI_PRICES harus JSON, contoh: {"nama-model": [0.5, 2.0]}'
+                ) from exc
+        return value
+
+    @field_validator("gemini_prices")
+    @classmethod
+    def _check_gemini_prices(cls, value: dict[str, tuple[float, float]]) -> dict[str, tuple[float, float]]:
+        for model, (price_in, price_out) in value.items():
+            if not model.strip() or price_in < 0 or price_out < 0:
+                raise ValueError("GEMINI_PRICES: nama model wajib diisi dan harga tidak boleh negatif")
+        return value
+
     @model_validator(mode="after")
     def _enforce_locked_safety_rules(self) -> Settings:
         # Aturan terkunci: review Manager wajib sebelum upload, tidak bisa dimatikan.
@@ -269,6 +296,14 @@ class Settings(BaseSettings):
         return key
 
     @property
+    def effective_gemini_key(self) -> str:
+        """GEMINI_API_KEY; AI_API_KEY dipakai bila AI_PROVIDER=gemini dan key khusus kosong."""
+        key = self.gemini_api_key.get_secret_value()
+        if not key and self.ai_provider.strip().lower() == "gemini":
+            key = self.ai_api_key.get_secret_value()
+        return key
+
+    @property
     def log_path(self) -> Path:
         return self.resolve_path(self.log_dir)
 
@@ -283,6 +318,7 @@ class Settings(BaseSettings):
             self.encryption_key.get_secret_value(),
             self.ai_api_key.get_secret_value(),
             self.anthropic_api_key.get_secret_value(),
+            self.gemini_api_key.get_secret_value(),
             self.youtube_client_secret.get_secret_value(),
             self.netlify_auth_token.get_secret_value(),
         ]

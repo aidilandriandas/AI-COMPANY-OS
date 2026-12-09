@@ -327,3 +327,7 @@ approve ─▶ job "website" (mock | netlify | manual) ─▶ record_deploy → 
 72. **Provider AI nyata lewat SDK resmi (`anthropic`) dan API native Ollama**, key hanya di `.env` backend. Model tanpa
     harga di tabel ditolak (biaya tidak pernah tercatat 0 diam-diam); error dibagi permanen vs sementara agar
     retry hanya untuk yang bisa pulih. Status `CONFIGURED` tidak menguji key secara otomatis (tidak ada biaya diam-diam).
+73. **Gemini lewat SDK resmi `google-genai` (Gemini Developer API), harga dari `GEMINI_PRICES` di `.env`**: halaman harga
+    resmi tidak bisa diverifikasi dari lingkungan pengembangan dan harga berubah-ubah, jadi tidak ada angka bawaan di kode;
+    model tanpa harga ditolak. 429/5xx/timeout = sementara (retry), 401/403/404/400 = permanen; jawaban yang diblokir
+    filter keamanan = gagal permanen tetapi biaya tetap dicatat. Token thinking dihitung sebagai output.

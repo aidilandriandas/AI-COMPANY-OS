@@ -150,10 +150,11 @@ export function ProfileForm({ initial, mode, submitLabel, onSubmit, onCancel }: 
               <option value="mock">mock (MOCK — tanpa biaya)</option>
               <option value="mock-alt">mock-alt (MOCK — tanpa biaya)</option>
               <option value="anthropic">anthropic (Claude — berbayar per token)</option>
+              <option value="gemini">gemini (Google — berbayar per token)</option>
               <option value="ollama">ollama (model lokal — tanpa biaya)</option>
             </select>
             <span className="mt-1 block text-xs text-slate-500">
-              API key hanya di .env backend (ANTHROPIC_API_KEY), tidak pernah di browser. Biaya dicatat di Finance.
+              API key hanya di .env backend (ANTHROPIC_API_KEY / GEMINI_API_KEY), tidak pernah di browser. Biaya dicatat di Finance.
             </span>
           </label>
           <label className="block">
@@ -162,7 +163,7 @@ export function ProfileForm({ initial, mode, submitLabel, onSubmit, onCancel }: 
               maxLength={128}
               className={inputClass}
               value={values.model ?? ""}
-              placeholder={values.provider === "anthropic" ? "claude-opus-5-5" : values.provider === "ollama" ? "llama3.2" : "mock-default"}
+              placeholder={values.provider === "anthropic" ? "claude-opus-5-5" : values.provider === "ollama" ? "llama3.2" : values.provider === "gemini" ? "nama model Gemini" : "mock-default"}
               onChange={(e) => set("model", e.target.value)}
             />
           </label>
