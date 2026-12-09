@@ -176,9 +176,10 @@ describe("Autentikasi & dashboard", () => {
     renderAt("/");
     await screen.findByTestId("metric-missions");
     expect(screen.getByTestId("nav-integrations")).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByTestId("nav-integrations")).toHaveTextContent("Phase 9");
+    expect(screen.getByTestId("nav-integrations")).toHaveTextContent("Phase 10");
     expect(screen.getByTestId("nav-approval").tagName).toBe("A");
     expect(screen.getByTestId("nav-publishing").tagName).toBe("A");
+    expect(screen.getByTestId("nav-studio").tagName).toBe("A");
     expect(screen.getByTestId("nav-library").tagName).toBe("A");
     expect(screen.getByTestId("nav-production").tagName).toBe("A");
     expect(screen.getByTestId("nav-workflow").tagName).toBe("A");

@@ -101,6 +101,8 @@ function ManualPackageDialog({ job, canManage, onClose, onChanged }: { job: Publ
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const kind = pkg?.kind ?? "video";
+
   async function markPublished() {
     setBusy(true);
     try {
@@ -132,20 +134,37 @@ function ManualPackageDialog({ job, canManage, onClose, onChanged }: { job: Publ
         {pkg && (
           <>
             {!pkg.approval_valid && <Alert>Approval sudah tidak berlaku — jangan upload. Minta review ulang di Approval Center.</Alert>}
-            {!pkg.hash_ok && <Alert>File video berubah sejak disetujui (hash tidak cocok) — jangan upload.</Alert>}
+            {!pkg.hash_ok && <Alert>File {kind === "video" ? "video" : "bundle situs"} berubah sejak disetujui (hash tidak cocok) — jangan publikasikan.</Alert>}
+            {pkg.url_missing && (
+              <Alert data-testid="url-missing">
+                Situs belum online — caption masih berisi <code>{"{url}"}</code>. Deploy situs dulu (job Website), baru posting.
+              </Alert>
+            )}
             <ol className="list-decimal space-y-1 pl-5 text-xs text-slate-300">
-              <li>Unduh video (dan thumbnail) di bawah — ini file persis yang disetujui (SHA-256 {pkg.video_sha256.slice(0, 12)}…).</li>
-              <li>Buka halaman upload resmi {pkg.label}, lalu tempel judul, caption, dan hashtag.</li>
-              <li>Setelah tayang, tempel URL postingan dan klik “Tandai terpublikasi”.</li>
+              {kind === "deploy" ? (
+                <>
+                  <li>Unduh ZIP situs di bawah — ini bundle persis yang disetujui (SHA-256 {pkg.video_sha256.slice(0, 12)}…).</li>
+                  <li>Deploy ZIP ke hosting pilihan Anda (mis. drag &amp; drop di {pkg.label} hosting / Netlify Drop).</li>
+                  <li>Tempel URL situs yang sudah online lalu klik “Tandai terpublikasi” — URL ini dipakai oleh posting promosi.</li>
+                </>
+              ) : (
+                <>
+                  <li>{kind === "social" ? "Unduh gambar promosi (opsional)" : "Unduh video (dan thumbnail)"} di bawah — file persis yang disetujui (SHA-256 {pkg.video_sha256.slice(0, 12)}…).</li>
+                  <li>Buka halaman resmi {pkg.label}, lalu tempel {kind === "social" ? "teks posting" : "judul, caption, dan hashtag"}.</li>
+                  <li>Setelah tayang, tempel URL postingan dan klik “Tandai terpublikasi”.</li>
+                </>
+              )}
             </ol>
             <div className="grid gap-3 md:grid-cols-[160px_1fr]">
               <div className="space-y-2">
                 <Thumbnail assetId={pkg.thumbnail_asset_id} title={job.artifact_title} />
-                <Button className="w-full" onClick={() => pkg.video_asset_id && void downloadAsset(pkg.video_asset_id)} disabled={!pkg.video_asset_id || !pkg.hash_ok} data-testid="manual-download">
-                  ⬇ Unduh video
-                </Button>
+                {kind !== "social" && (
+                  <Button className="w-full" onClick={() => pkg.video_asset_id && void downloadAsset(pkg.video_asset_id)} disabled={!pkg.video_asset_id || !pkg.hash_ok} data-testid="manual-download">
+                    {kind === "deploy" ? "⬇ Unduh ZIP situs" : "⬇ Unduh video"}
+                  </Button>
+                )}
                 <Button className="w-full" onClick={() => pkg.thumbnail_asset_id && void downloadAsset(pkg.thumbnail_asset_id)} disabled={!pkg.thumbnail_asset_id}>
-                  ⬇ Unduh thumbnail
+                  {kind === "video" ? "⬇ Unduh thumbnail" : "⬇ Unduh gambar OG"}
                 </Button>
                 <a
                   href={pkg.upload_page}
@@ -158,8 +177,9 @@ function ManualPackageDialog({ job, canManage, onClose, onChanged }: { job: Publ
               </div>
               <div className="space-y-2">
                 {pkg.title && <CopyField label="Judul" value={pkg.title} />}
-                <CopyField label="Caption" value={pkg.caption} multiline />
-                <CopyField label="Hashtag" value={pkg.hashtags.join(" ")} />
+                <CopyField label={kind === "deploy" ? "Deskripsi situs" : kind === "social" ? "Teks posting" : "Caption"} value={pkg.caption} multiline />
+                {pkg.hashtags.length > 0 && <CopyField label="Hashtag" value={pkg.hashtags.join(" ")} />}
+                {pkg.site_url && <CopyField label="URL situs" value={pkg.site_url} />}
                 <p className="text-xs text-slate-500">
                   Waktu disarankan: {formatDateTime(pkg.suggested_time)} · approval berlaku s/d {formatDateTime(pkg.expires_at)}
                 </p>
@@ -168,7 +188,7 @@ function ManualPackageDialog({ job, canManage, onClose, onChanged }: { job: Publ
             {canManage && job.actions.includes("mark_published") && (
               <div className="flex flex-wrap items-end gap-2 border-t border-slate-800 pt-3">
                 <label className="min-w-[240px] flex-1 text-xs text-slate-400">
-                  URL postingan (opsional)
+                  {kind === "deploy" ? "URL situs yang sudah online (wajib)" : "URL postingan (opsional)"}
                   <input
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
@@ -177,7 +197,9 @@ function ManualPackageDialog({ job, canManage, onClose, onChanged }: { job: Publ
                     className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-slate-100"
                   />
                 </label>
-                <Button variant="primary" onClick={() => void markPublished()} disabled={busy || !pkg.approval_valid || !pkg.hash_ok} data-testid="mark-published">
+                <Button variant="primary" onClick={() => void markPublished()} disabled={busy || !pkg.approval_valid || !pkg.hash_ok || (kind === "deploy" && !/^https?:\/\//.test(url.trim())) || !!pkg.url_missing}
+                  data-testid="mark-published"
+                >
                   Tandai terpublikasi
                 </Button>
               </div>
@@ -190,6 +212,12 @@ function ManualPackageDialog({ job, canManage, onClose, onChanged }: { job: Publ
 }
 
 // ---------------------------------------------------------------------------- channels
+
+const CHANNEL_GROUPS: { kind: "video" | "deploy" | "social"; label: string }[] = [
+  { kind: "video", label: "Video" },
+  { kind: "deploy", label: "Website (deploy)" },
+  { kind: "social", label: "Promosi media sosial" },
+];
 
 function ChannelCard({ channel, canManage, onChanged }: { channel: PublishingChannel; canManage: boolean; onChanged: () => void }) {
   const [form, setForm] = useState<ChannelUpdateInput>({});
@@ -212,7 +240,7 @@ function ChannelCard({ channel, canManage, onChanged }: { channel: PublishingCha
     }
   }
 
-  async function connect(adapter: "mock" | "youtube") {
+  async function connect(adapter: "mock" | "youtube" | "netlify") {
     setBusy(true);
     setError(null);
     try {
@@ -260,6 +288,17 @@ function ChannelCard({ channel, canManage, onChanged }: { channel: PublishingCha
                 Hubungkan YouTube (OAuth)
               </Button>
             )}
+            {!channel.connected && channel.api_adapters.includes("netlify") && (
+              <Button
+                variant="primary"
+                onClick={() => void connect("netlify")}
+                disabled={busy || !channel.netlify_configured}
+                title={channel.netlify_configured ? "Verifikasi token Netlify di backend (GET /user)" : "Isi NETLIFY_AUTH_TOKEN di .env backend dulu (lihat docs/WEBSITE_STARTUP.md)"}
+                data-testid={`connect-netlify-${channel.platform}`}
+              >
+                Hubungkan Netlify (API resmi)
+              </Button>
+            )}
             {!channel.connected && channel.api_adapters.includes("mock") && (
               <Button onClick={() => void connect("mock")} disabled={busy} data-testid={`connect-mock-${channel.platform}`}>
                 Hubungkan akun MOCK (uji)
@@ -275,6 +314,9 @@ function ChannelCard({ channel, canManage, onChanged }: { channel: PublishingCha
               </Button>
             )}
           </div>
+          {channel.api_adapters.includes("netlify") && !channel.netlify_configured && (
+            <p className="text-xs text-slate-500">NETLIFY_AUTH_TOKEN belum diisi di .env backend — deploy situs memakai MOCK atau manual (ZIP). Lihat docs/WEBSITE_STARTUP.md.</p>
+          )}
           {channel.api_adapters.includes("youtube") && !channel.oauth_configured && (
             <p className="text-xs text-slate-500">OAuth YouTube belum dikonfigurasi di backend (YOUTUBE_CLIENT_ID/SECRET). Lihat docs/PUBLISHING.md.</p>
           )}
@@ -549,14 +591,24 @@ export function PublishingCenterPage() {
 
       <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
         <Card title="Akun & jadwal per platform">
-          <div className="grid gap-3 md:grid-cols-2">
-            {status?.channels.map((c) => (
-              <ChannelCard key={c.platform} channel={c} canManage={canManage} onChanged={() => void load()} />
-            ))}
-          </div>
+          {CHANNEL_GROUPS.map((g) => {
+            const list = status?.channels.filter((c) => (c.kind ?? "video") === g.kind) ?? [];
+            if (!list.length) return null;
+            return (
+              <div key={g.kind} className="mb-4" data-testid={`channel-group-${g.kind}`}>
+                <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">{g.label}</h3>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {list.map((c) => (
+                    <ChannelCard key={c.platform} channel={c} canManage={canManage} onChanged={() => void load()} />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
           <p className="mt-3 text-xs text-slate-500">
             Hanya API resmi (YouTube Data API v3 via OAuth). Tidak ada otomasi browser. Token OAuth disimpan terenkripsi di backend — tidak pernah dikirim ke
-            browser. TikTok/Instagram/Facebook memakai Manual Publishing sampai integrasi resmi tersedia.
+            browser. TikTok/Instagram/Facebook memakai Manual Publishing sampai integrasi resmi tersedia. Deploy website memakai Netlify API resmi (token hanya
+            di .env backend) atau ZIP manual; posting promosi X/LinkedIn/Facebook/Instagram saat ini MOCK atau manual.
           </p>
         </Card>
         {status && canSettings && <ChecklistEditor items={status.checklist} onSaved={() => void load()} />}

@@ -14,12 +14,13 @@ import { OfficePage } from "./pages/OfficePage";
 import { ProductionPage } from "./pages/ProductionPage";
 import { PublishingCenterPage } from "./pages/PublishingCenterPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { StudioPage } from "./pages/StudioPage";
 import { UsersPage } from "./pages/UsersPage";
 import { WorkflowPage } from "./pages/WorkflowPage";
 import { refreshSession } from "./services/api";
 import { useAuthStore } from "./stores/authStore";
 
-export const CURRENT_PHASE = 8;
+export const CURRENT_PHASE = 9;
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const status = useAuthStore((s) => s.status);
@@ -155,6 +156,14 @@ export function AppRoutes() {
           element={
             <RequirePermission permission="missions:read">
               <PublishingCenterPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="studio"
+          element={
+            <RequirePermission permission="missions:read">
+              <StudioPage />
             </RequirePermission>
           }
         />

@@ -57,6 +57,12 @@ import type {
   ContentInput,
   ContentSummary,
   ContentTools,
+  ProjectDetail,
+  ProjectInput,
+  ProjectKind,
+  ProjectSummary,
+  ProjectTools,
+  TrafficReport,
   MediaUrl,
   ApproveInput,
   ChannelUpdateInput,
@@ -382,6 +388,29 @@ export const api = {
     },
   },
 
+  projects: {
+    tools: () => request<ProjectTools>("/api/v1/projects/tools"),
+    list: (params: { kind?: ProjectKind; mission_id?: string | null; include_archived?: boolean } = {}) =>
+      request<ProjectSummary[]>(`/api/v1/projects?${queryString(params)}`),
+    get: (id: string, version?: number) =>
+      request<ProjectDetail>(`/api/v1/projects/${id}?${queryString({ version })}`),
+    create: (missionId: string, body: ProjectInput) =>
+      request<ProjectDetail>(`/api/v1/missions/${missionId}/projects`, { method: "POST", body }),
+    reproduce: (id: string, note: string) =>
+      request<ProjectDetail>(`/api/v1/projects/${id}/reproduce`, { method: "POST", body: { note } }),
+    archive: (id: string) => request<ProjectDetail>(`/api/v1/projects/${id}/archive`, { method: "POST" }),
+    previewUrl: (id: string, version?: number) =>
+      request<{ url: string; expires_at: string }>(`/api/v1/projects/${id}/preview-url?${queryString({ version })}`),
+    document: (id: string, name: string, version?: number) =>
+      request<{ name: string; title: string; text: string }>(
+        `/api/v1/projects/${id}/documents/${encodeURIComponent(name)}?${queryString({ version })}`,
+      ),
+    source: (id: string, path: string, version?: number) =>
+      request<{ path: string; text: string }>(
+        `/api/v1/projects/${id}/mvp/${path.split("/").map(encodeURIComponent).join("/")}?${queryString({ version })}`,
+      ),
+    report: (id: string) => request<TrafficReport>(`/api/v1/projects/${id}/report`),
+  },
   approvals: {
     list: (params: { status?: string; mission_id?: string | null } = {}) =>
       request<ReviewBrief[]>(`/api/v1/approvals?${queryString({ status: params.status ?? "pending_review", mission_id: params.mission_id })}`),
@@ -409,7 +438,7 @@ export const api = {
       request<PublishJob>(`/api/v1/publishing/jobs/${jobId}/mark-published`, { method: "POST", body: { url } }),
     updateChannel: (platform: string, body: ChannelUpdateInput) =>
       request<PublishingChannel>(`/api/v1/publishing/channels/${platform}`, { method: "PUT", body }),
-    connect: (platform: string, adapter: "mock" | "youtube") =>
+    connect: (platform: string, adapter: "mock" | "youtube" | "netlify") =>
       request<{ channel: PublishingChannel | null; authorization_url: string | null }>(
         `/api/v1/publishing/channels/${platform}/connect`,
         { method: "POST", body: { adapter } },

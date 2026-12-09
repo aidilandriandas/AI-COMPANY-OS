@@ -33,7 +33,7 @@ test("Mission Builder, Employee Center, dan AI Office", async ({ page }) => {
   await page.getByTestId("generate-plan").click();
   const planCard = page.getByTestId("mission-plan");
   await expect(planCard.getByTestId("mock-badge")).toHaveText("MOCK PLANNER");
-  await expect(planCard).toContainText("Deploy publik (approval Manager)");
+  await expect(planCard).toContainText("Deploy publik (setelah approval)");
   await expect(detail.getByTestId("mission-status")).toHaveText("Menunggu Approval");
 
   // Manager mengedit: hapus departemen Growth
@@ -49,7 +49,7 @@ test("Mission Builder, Employee Center, dan AI Office", async ({ page }) => {
   await page.getByTestId("approve-plan").click();
   await expect(page.getByText(/AI Employee direkrut/)).toBeVisible();
   await expect(detail.getByTestId("mission-status")).toHaveText("Berjalan");
-  await expect(page.getByTestId("mission-team").locator("li")).toHaveCount(3);
+  await expect(page.getByTestId("mission-team").locator("li")).toHaveCount(4); // Web Developer, Content Writer, SEO Specialist, Fact Checker
   await expect(page.getByTestId("task-row").first()).toContainText("Ditugaskan");
 
   // AI Office: lantai misi ini + Executive, panel detail dari klik avatar
@@ -65,7 +65,7 @@ test("Mission Builder, Employee Center, dan AI Office", async ({ page }) => {
   await expect(panel.getByTestId("mock-badge")).toBeVisible();
   await panel.getByRole("button", { name: "Tutup panel" }).click();
   await page.getByRole("tab", { name: "Daftar" }).click();
-  await expect(page.getByTestId("office-list").locator("tbody tr")).toHaveCount(6);
+  await expect(page.getByTestId("office-list").locator("tbody tr")).toHaveCount(7);
 
   // Employee Center: template library tersedia
   await page.getByTestId("nav-employees").click();

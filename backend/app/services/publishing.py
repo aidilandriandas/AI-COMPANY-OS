@@ -1422,6 +1422,7 @@ def mark_published(
         project_service.record_deploy(
             db, job.artifact_id, "manual", site_id="", site_name="", url=url, deploy_id=str(job.id)
         )
+        _release_promos(db, job)
     _sync_version_status(db, job)
     db.commit()
     audit(
@@ -1723,6 +1724,23 @@ def promo_url(db: Session, job: PublishJob) -> str:
     return project_service.live_url(db, job.artifact_id)
 
 
+def _release_promos(db: Session, deploy: PublishJob) -> int:
+    """Deploy selesai → posting promosi yang menunggu boleh jalan di tick berikutnya."""
+    now = _now()
+    count = 0
+    for promo_job in db.scalars(
+        select(PublishJob).where(
+            PublishJob.approval_id == deploy.approval_id,
+            PublishJob.status == "scheduled",
+            PublishJob.scheduled_at > now,
+        )
+    ):
+        if PLATFORMS.get(promo_job.platform, {}).get("kind") == "social":
+            promo_job.scheduled_at = now
+            count += 1
+    return count
+
+
 def _promo_dependency(db: Session, job: PublishJob, review: Approval, now: datetime) -> Check | None:
     """Posting sosial yang memuat `{url}` menunggu deploy website selesai (urutan: deploy → promosi)."""
     if PLATFORMS.get(job.platform, {}).get("kind") != "social":
@@ -1899,6 +1917,7 @@ def _execute(db: Session, settings: Settings, job: PublishJob) -> str:
             url=result.url,
             deploy_id=result.external_id,
         )
+        _release_promos(db, job)
     _sync_version_status(db, job)
     _notify(
         db,

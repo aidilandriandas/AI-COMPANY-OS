@@ -204,7 +204,7 @@ def test_website_production_preview_review_and_mock_deploy(
     set_channel("x", adapter="mock", mode="api", account_label="MOCK")
     response = approve(db_client, manager_token, str(review.id), ["website", "x"])
     assert response.status_code == 200, response.text
-    # deploy jalan dulu; deploy MOCK tidak menghasilkan URL → posting X ditahan (tidak memposting tautan palsu)
+    # deploy jalan dulu; deploy MOCK tidak menghasilkan URL → posting X ditahan (tanpa tautan palsu)
     assert run_jobs(pub) == ["published", "blocked"]
     by = jobs(review.id)
     assert by["website"].is_mock and by["website"].external_url == ""
@@ -254,11 +254,10 @@ def test_manual_deploy_url_is_used_by_scheduled_promotion(
     )
     assert done.status_code == 200, done.text
 
+    # deploy selesai → posting yang menunggu dilepas ke tick berikutnya (tidak menunggu jeda 5 menit)
     with get_session_factory()() as db:
-        row = db.get(PublishJob, by["x"].id)
-        assert row is not None
-        row.status, row.scheduled_at = "queued", row.scheduled_at.replace(year=2000)
-        db.commit()
+        assert svc.dispatch_due(db, get_settings()) == 1
+    assert by["x"].id in pub
     assert svc.execute_job(by["x"].id) == "published"
     receipt = next((get_settings().storage_root / "published-mock" / "x").glob("*.json"))
     text = json.loads(receipt.read_text())["text"]

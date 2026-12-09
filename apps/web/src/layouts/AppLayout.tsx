@@ -22,8 +22,9 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   "/production": { title: "Production Monitor", subtitle: "Antrean, task run, progres, error, dan retry runtime agent" },
   "/library": { title: "Content & Asset Library", subtitle: "Video hasil produksi AI — tonton, cek QC, fakta, aset, dan unduh" },
   "/workflow": { title: "Workflow Studio", subtitle: "Tahap workflow misi, agent per tahap, langkah eksekusi, dan retry" },
-  "/approvals": { title: "Approval Center", subtitle: "Review paket konten, checklist, lalu Setujui / Revisi / Tolak — approval terikat hash video" },
+  "/approvals": { title: "Approval Center", subtitle: "Review paket video / situs, checklist, lalu Setujui / Revisi / Tolak — approval terikat hash file" },
   "/publishing": { title: "Publishing Center", subtitle: "Jadwal upload, akun platform (OAuth resmi), mode manual, dan status publikasi" },
+  "/studio": { title: "Website & Startup Studio", subtitle: "Situs statis, artikel bersumber, dokumen startup, kode MVP, deploy & promosi (approval R3)" },
   "/account": { title: "Akun Saya", subtitle: "Password dan sesi login" },
 };
 

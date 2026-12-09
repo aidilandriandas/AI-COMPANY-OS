@@ -881,6 +881,7 @@ export interface ContentVersionBrief {
 
 export interface ContentSummary {
   id: string;
+  kind?: "video" | "website" | "startup";
   mission_id: string;
   mission_name: string;
   title: string;
@@ -1058,6 +1059,7 @@ export interface ReviewMark {
 
 export interface ReviewBrief {
   id: string;
+  kind?: "video" | "website" | "startup";
   status: ReviewStatus;
   artifact_id: string;
   artifact_title: string;
@@ -1149,6 +1151,7 @@ export interface VersionDiff {
 export interface ReviewPackage {
   review: ReviewBrief;
   content: ContentDetail;
+  project?: ProjectView | null;
   subtitles_srt: string;
   plan: PlanItem[];
   cost: { total: number; currency: string; runs: number; providers: string[]; voice: string; note: string };
@@ -1200,7 +1203,9 @@ export interface PublishingChannel {
   default_time: string;
   visibility: "public" | "unlisted" | "private";
   api_adapters: string[];
+  kind?: "video" | "deploy" | "social";
   oauth_configured: boolean;
+  netlify_configured?: boolean;
   manual_reason: string;
   upload_page: string;
 }
@@ -1231,6 +1236,9 @@ export interface PublishingStatus {
 export interface ManualPackage {
   job_id: string;
   platform: string;
+  kind?: "video" | "deploy" | "social";
+  site_url?: string;
+  url_missing?: boolean;
   label: string;
   upload_page: string;
   title: string;
@@ -1259,4 +1267,112 @@ export interface AppNotification {
 export interface NotificationList {
   items: AppNotification[];
   unread: number;
+}
+
+// ---------------------------------------------------------------------------- Phase 9: Website & Startup
+
+export type ProjectKind = "website" | "startup";
+
+export interface ProjectArticleRow {
+  slug: string;
+  title: string;
+  written: boolean;
+  word_count: number | null;
+  reason: string | null;
+  description: string | null;
+}
+
+export interface ProjectMvp {
+  files: string[];
+  commit: string;
+  branch: string;
+  note: string;
+  tests: { ran: boolean; passed: boolean | null; output: string; tests?: number; pass?: number; fail?: number } | null;
+  commits: { commit: string; message: string; date: string }[];
+  repo_path: string;
+}
+
+export interface ProjectView {
+  kind: ProjectKind;
+  brief: ProjectBrief;
+  pages: string[];
+  site_files: [string, { sha256: string; bytes: number }][];
+  tree_hash: string;
+  articles: ProjectArticleRow[];
+  documents: { name: string; title: string }[];
+  validation: { score: number; verdict: string; method: string; items: { key: string; label: string; weight: number; passed: boolean }[] } | null;
+  prd: { stories: { id: string; feature: string; story: string; acceptance: string[] }[] } | null;
+  mvp: ProjectMvp | null;
+  hosted: { provider: string; url: string; site_name: string; last_deployed_at: string | null }[];
+  storage_path: string;
+}
+
+export interface ProjectBrief {
+  kind: ProjectKind;
+  name: string;
+  tagline: string;
+  description: string;
+  topic: string;
+  base_url: string;
+  contact_email: string;
+  articles?: { title: string; summary: string; facts: ContentFactInput[] }[];
+  problem?: string;
+  solution?: string;
+  audience?: string;
+  differentiation?: string;
+  revenue_model?: string;
+  features?: { title: string; description: string }[];
+  facts?: ContentFactInput[];
+}
+
+export interface ProjectSummary extends ContentSummary {
+  site_url: string;
+}
+
+export interface ProjectDetail extends Omit<ContentDetail, "brief"> {
+  brief: ProjectBrief;
+  site_url: string;
+  project: ProjectView;
+}
+
+export interface ProjectInput {
+  kind: ProjectKind;
+  name: string;
+  tagline: string;
+  description: string;
+  topic: string;
+  base_url: string;
+  contact_email: string;
+  articles: { title: string; summary: string; facts: ContentFactInput[] }[];
+  problem: string;
+  solution: string;
+  audience: string;
+  differentiation: string;
+  revenue_model: string;
+  features: { title: string; description: string }[];
+  facts: ContentFactInput[];
+  platforms: string[];
+}
+
+export interface ProjectTools {
+  site_builder: { name: string; mock: boolean };
+  article_writer: { name: string; mock: boolean };
+  startup_writer: { name: string; mock: boolean };
+  mvp_generator: { name: string; mock: boolean };
+  promo_writer: { name: string; mock: boolean };
+  git: { available: boolean };
+  node: { available: boolean; version: string };
+  netlify: { configured: boolean };
+  search: { provider: string; mock: boolean };
+  storage_bytes: number;
+  platforms: Record<string, string>;
+}
+
+export interface TrafficReport {
+  artifact_id: string;
+  site_url: string;
+  deploys: { platform: string; label: string; status: string; mode: string; mock: boolean; url: string; published_at: string | null; scheduled_at: string }[];
+  posts: { platform: string; label: string; status: string; mode: string; mock: boolean; url: string; published_at: string | null; scheduled_at: string }[];
+  analytics_connected: boolean;
+  note: string;
 }

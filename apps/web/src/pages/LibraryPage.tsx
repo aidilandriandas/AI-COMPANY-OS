@@ -509,8 +509,13 @@ export function TabBody({ tab, item, onVersion }: { tab: Tab; item: ContentDetai
           ))}
         </ul>
         <div className="text-xs text-slate-500">
-          ffprobe: {String(q.probe.video_codec)}/{String(q.probe.audio_codec)} · {String(q.probe.width)}×{String(q.probe.height)} · {String(q.probe.fps)} fps ·{" "}
-          {formatSeconds(Number(q.probe.duration))} · oleh {q.checked_by_label}
+          {q.probe?.video_codec ? (
+            <>
+              ffprobe: {String(q.probe.video_codec)}/{String(q.probe.audio_codec)} · {String(q.probe.width)}×{String(q.probe.height)} · {String(q.probe.fps)} fps ·{" "}
+              {formatSeconds(Number(q.probe.duration))} ·{" "}
+            </>
+          ) : null}
+          oleh {q.checked_by_label}
         </div>
       </div>
     );

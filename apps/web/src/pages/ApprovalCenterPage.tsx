@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { formatSeconds, MockTag, QcScore, Thumbnail, useMediaUrl, downloadAsset } from "../components/content/ContentParts";
+import { DocumentsView, MvpView, PagesView, SiteDownloads, SitePreview } from "../components/projects/ProjectParts";
 import { Alert, Button, Card, formatDateTime } from "../components/ui";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { api, ApiError } from "../services/api";
@@ -125,10 +126,13 @@ function ReviewPlayer({ pkg, marks, onMark }: { pkg: ReviewPackage; marks: Revie
 
 // ---------------------------------------------------------------------------- tabs
 
-type ReviewTab = "metadata" | "script" | "facts" | "qc" | "assets" | "plan" | "cost" | "history";
+type ReviewTab = "metadata" | "script" | "pages" | "documents" | "mvp" | "facts" | "qc" | "assets" | "plan" | "cost" | "history";
 const REVIEW_TABS: Record<ReviewTab, string> = {
   metadata: "Metadata",
   script: "Naskah & subtitle",
+  pages: "Halaman",
+  documents: "Dokumen",
+  mvp: "Kode MVP",
   facts: "Fakta & sumber",
   qc: "QC",
   assets: "Aset & hak",
@@ -136,6 +140,20 @@ const REVIEW_TABS: Record<ReviewTab, string> = {
   cost: "Biaya",
   history: "Perubahan & riwayat",
 };
+
+/** Tab yang relevan per jenis artefak: video punya naskah/subtitle, proyek web punya halaman/dokumen/MVP. */
+function tabsFor(pkg: ReviewPackage): ReviewTab[] {
+  const kind = pkg.project?.kind;
+  const all = Object.keys(REVIEW_TABS) as ReviewTab[];
+  if (!kind) return all.filter((t) => t !== "pages" && t !== "documents" && t !== "mvp");
+  return all.filter((t) => t !== "script" && (kind === "startup" || (t !== "documents" && t !== "mvp")));
+}
+
+function tabLabel(t: ReviewTab, pkg: ReviewPackage): string {
+  if (pkg.project && t === "metadata") return "Teks promosi & SEO";
+  if (pkg.project && t === "plan") return "Rencana deploy & posting";
+  return REVIEW_TABS[t];
+}
 
 function MetadataEditor({ pkg, canEdit, onSaved }: { pkg: ReviewPackage; canEdit: boolean; onSaved: (p: ReviewPackage) => void }) {
   const platforms = pkg.content.platform_metadata.platforms ?? {};
@@ -272,6 +290,11 @@ function ReviewTabBody({ tab, pkg, canEdit, onChanged }: { tab: ReviewTab; pkg: 
       </div>
     );
   }
+  if (tab === "pages" && pkg.project) return <PagesView project={pkg.project} />;
+  if (tab === "documents" && pkg.project) {
+    return <DocumentsView artifactId={pkg.content.id} version={pkg.review.version} project={pkg.project} />;
+  }
+  if (tab === "mvp" && pkg.project) return <MvpView artifactId={pkg.content.id} version={pkg.review.version} project={pkg.project} />;
   if (tab === "facts" || tab === "qc" || tab === "assets") return <TabBody tab={tab} item={pkg.content} onVersion={() => undefined} />;
   if (tab === "plan") {
     return (
@@ -491,13 +514,13 @@ function DecisionPanel({
                   className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5"
                 />
               </label>
-              <p className="text-slate-500">Approval berlaku {pkg.expiry_days} hari dan terikat ke SHA-256 video + hash metadata saat ini.</p>
+              <p className="text-slate-500">Approval berlaku {pkg.expiry_days} hari dan terikat ke SHA-256 {pkg.project ? "bundle situs" : "video"} + hash metadata saat ini.</p>
             </div>
           </>
         )}
         {mode === "revision" && (
           <p className="text-xs text-slate-400">
-            {marks.length} penanda waktu akan dikirim bersama catatan. Versi baru diproduksi otomatis dan masuk antrean review lagi.
+            {pkg.project ? "" : `${marks.length} penanda waktu akan dikirim bersama catatan. `}Versi baru diproduksi otomatis dan masuk antrean review lagi.
           </p>
         )}
         <textarea
@@ -602,9 +625,16 @@ function ReviewPanel({ id, onNavigate, onChanged }: { id: string; onNavigate: (i
       {!pkg.integrity.ok && <Alert>Integritas gagal: {pkg.integrity.problem}</Alert>}
       {r.status !== "pending_review" && (r.note || r.invalid_reason) && <Alert tone="info">{r.invalid_reason || r.note}</Alert>}
 
-      <div className="grid gap-4 xl:grid-cols-[340px_1fr]">
+      <div className={`grid gap-4 ${pkg.project ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : "xl:grid-cols-[340px_1fr]"}`}>
         <div className="space-y-3">
-          <ReviewPlayer pkg={pkg} marks={marks} onMark={(m) => setMarks((prev) => [...prev, m].sort((a, b) => a.at - b.at))} />
+          {pkg.project ? (
+            <div className="space-y-2" data-testid="review-site">
+              <SitePreview artifactId={pkg.content.id} version={pkg.review.version} pages={pkg.project.pages} />
+              <SiteDownloads assets={pkg.content.assets} />
+            </div>
+          ) : (
+            <ReviewPlayer pkg={pkg} marks={marks} onMark={(m) => setMarks((prev) => [...prev, m].sort((a, b) => a.at - b.at))} />
+          )}
           {r.status === "pending_review" && canDecide && <DecisionPanel key={r.id} pkg={pkg} marks={marks} onDone={done} />}
           {r.status === "pending_review" && !canDecide && <Alert tone="info">Hanya akun Manager yang dapat menyetujui, menolak, atau meminta revisi.</Alert>}
           {r.status === "approved" && (
@@ -618,7 +648,7 @@ function ReviewPanel({ id, onNavigate, onChanged }: { id: string; onNavigate: (i
         </div>
         <div>
           <div className="mb-3 flex flex-wrap gap-1" role="tablist">
-            {(Object.keys(REVIEW_TABS) as ReviewTab[]).map((t) => (
+            {tabsFor(pkg).map((t) => (
               <button
                 key={t}
                 role="tab"
@@ -626,7 +656,7 @@ function ReviewPanel({ id, onNavigate, onChanged }: { id: string; onNavigate: (i
                 onClick={() => setTab(t)}
                 className={`rounded px-2.5 py-1 text-xs ${tab === t ? "bg-indigo-600 text-white" : "text-slate-400 hover:bg-slate-800"}`}
               >
-                {REVIEW_TABS[t]}
+                {tabLabel(t, pkg)}
               </button>
             ))}
           </div>
