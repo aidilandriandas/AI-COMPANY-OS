@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from backend.app.core.config import Settings, get_settings
 from backend.app.database.session import get_db
-from backend.app.models import MemoryNote
+from backend.app.models import ContextSnapshot, MemoryNote
 from backend.app.schemas.brain import (
     CommitOut,
     ContextOut,
@@ -31,9 +35,10 @@ from backend.app.schemas.brain import (
 )
 from backend.app.security.deps import CurrentUser, require_permission
 from backend.app.services.audit import RequestContext
+from backend.app.services.brain import explorer
 from backend.app.services.brain import index as brain_index
 from backend.app.services.brain.context import build_context
-from backend.app.services.brain.service import BrainActor, BrainService
+from backend.app.services.brain.service import BrainActor, BrainNotFound, BrainService
 
 router = APIRouter(prefix="/api/v1/brain", tags=["brain"])
 
@@ -288,3 +293,158 @@ def context_preview(
         sections=built.sections_dict(),  # type: ignore[arg-type]
         omitted=built.omitted,
     )
+
+
+# ------------------------------------------------------------------ Phase 10: Brain Explorer lanjutan
+
+READ = require_permission("brain:read")
+WRITE = require_permission("brain:read", "brain:write")
+
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+    mission: str | None = Field(default=None, max_length=128)
+
+
+class ResolveIn(BaseModel):
+    path: str = Field(min_length=8, max_length=255)
+    approve: bool
+    note: str = Field(default="", max_length=500)
+
+
+class FlagsIn(BaseModel):
+    path: str = Field(min_length=1, max_length=255)
+    base_hash: str = Field(min_length=64, max_length=64)
+    pinned: bool | None = None
+    locked: bool | None = None
+    archived: bool | None = None
+
+
+@router.get("/graph")
+def graph_view(
+    mission: str | None = Query(default=None, max_length=128),
+    note_type: str | None = Query(default=None, alias="type", max_length=32),
+    limit: int = Query(default=300, ge=1, le=1000),
+    _: CurrentUser = Depends(READ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return explorer.graph(db, mission=mission, note_type=note_type, limit=limit)
+
+
+@router.post("/ask")
+def ask_brain(
+    payload: AskIn,
+    _: CurrentUser = Depends(READ),
+    db: Session = Depends(get_db),
+    brain: BrainService = Depends(get_brain),
+) -> dict[str, Any]:
+    return explorer.ask(db, brain, payload.question, mission=payload.mission)
+
+
+@router.get("/mind")
+def agent_mind(
+    agent: str = Query(min_length=1, max_length=128),
+    limit: int = Query(default=20, ge=1, le=100),
+    _: CurrentUser = Depends(READ),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    return explorer.mind(db, agent, limit=limit)
+
+
+@router.get("/mind/{snapshot_id}")
+def agent_mind_snapshot(
+    snapshot_id: uuid.UUID,
+    _: CurrentUser = Depends(READ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    snapshot = db.get(ContextSnapshot, snapshot_id)
+    if snapshot is None:
+        raise BrainNotFound("Snapshot konteks tidak ditemukan.")
+    return explorer.snapshot_out(snapshot)
+
+
+@router.get("/inbox")
+def memory_inbox(
+    include_resolved: bool = False,
+    _: CurrentUser = Depends(READ),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    return explorer.inbox(db, include_resolved=include_resolved)
+
+
+@router.post("/inbox/resolve")
+def resolve_inbox(
+    payload: ResolveIn,
+    request: Request,
+    current: CurrentUser = Depends(WRITE),
+    db: Session = Depends(get_db),
+    brain: BrainService = Depends(get_brain),
+) -> dict[str, Any]:
+    return explorer.resolve_proposal(
+        db,
+        brain,
+        _actor(current),
+        payload.path,
+        approve=payload.approve,
+        note=payload.note,
+        context=RequestContext.from_request(request),
+    )
+
+
+@router.post("/note/flags")
+def note_flags(
+    payload: FlagsIn,
+    request: Request,
+    current: CurrentUser = Depends(WRITE),
+    db: Session = Depends(get_db),
+    brain: BrainService = Depends(get_brain),
+) -> dict[str, Any]:
+    return explorer.set_flags(
+        db,
+        brain,
+        _actor(current),
+        payload.path,
+        base_hash=payload.base_hash,
+        pinned=payload.pinned,
+        locked=payload.locked,
+        archived=payload.archived,
+        context=RequestContext.from_request(request),
+    )
+
+
+@router.get("/timeline")
+def brain_timeline(
+    limit: int = Query(default=100, ge=1, le=500),
+    mission: str | None = Query(default=None, max_length=128),
+    _: CurrentUser = Depends(READ),
+    brain: BrainService = Depends(get_brain),
+) -> list[dict[str, Any]]:
+    return explorer.timeline(brain, limit=limit, mission=mission)
+
+
+@router.get("/export")
+def export_vault(
+    request: Request,
+    current: CurrentUser = Depends(WRITE),
+    brain: BrainService = Depends(get_brain),
+    settings: Settings = Depends(get_settings),
+) -> FileResponse:
+    path, _count = explorer.export_zip(
+        brain, settings.storage_root / "temp", _actor(current), RequestContext.from_request(request)
+    )
+    return FileResponse(
+        path,
+        media_type="application/zip",
+        filename=f"ai-company-brain-{path.stem.split('-', 1)[1][:15]}.zip",
+        background=BackgroundTask(path.unlink, missing_ok=True),
+    )
+
+
+@router.post("/keeper/run")
+def run_keeper(
+    _: CurrentUser = Depends(WRITE),
+    db: Session = Depends(get_db),
+    brain: BrainService = Depends(get_brain),
+) -> dict[str, Any]:
+    result = explorer.keeper_daily(db, brain)
+    return result.__dict__

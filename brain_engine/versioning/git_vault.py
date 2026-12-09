@@ -178,6 +178,28 @@ class VaultGit:
         )
         return result.stdout
 
+    def log_all(self, limit: int = 100, since: str | None = None) -> list[tuple[CommitInfo, list[str]]]:
+        """Riwayat seluruh vault (Timeline): commit terbaru dulu, beserta file yang berubah."""
+        if not self.initialized:
+            return []
+        args = ["log", f"-n{max(1, min(limit, 1000))}", "--name-only",
+                f"--format={_SEP}%H{_SEP}%h{_SEP}%an{_SEP}%aI{_SEP}%s"]
+        if since:
+            args.append(f"--since={since}")
+        result = self._run(*args, check=False)
+        if result.returncode != 0:
+            return []
+        items: list[tuple[CommitInfo, list[str]]] = []
+        for block in result.stdout.split("\n" + _SEP)[0:]:
+            block = block.lstrip(_SEP).strip("\n")
+            if not block:
+                continue
+            head, *files = block.split("\n")
+            parts = head.split(_SEP)
+            if len(parts) == 5:
+                items.append((CommitInfo(*parts), [f for f in files if f.strip()]))
+        return items
+
     def last_commit(self) -> CommitInfo | None:
         if not self.initialized:
             return None

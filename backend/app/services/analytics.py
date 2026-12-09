@@ -577,7 +577,9 @@ def generate_report(
     brain_path = ""
     brain = BrainService(settings)
     writer = (
-        BrainActor("human", actor.label, actor.user_id) if actor is not None else BrainActor("system", label)
+        BrainActor("human", actor.label, actor.user_id)
+        if actor is not None
+        else BrainActor("agent", "ai-brain-keeper")
     )
     try:
         try:
