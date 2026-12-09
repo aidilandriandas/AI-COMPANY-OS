@@ -246,6 +246,8 @@ export function FinancePage() {
   const [records, setRecords] = useState<CostRecordRow[]>([]);
   const [employees, setEmployees] = useState<EmployeeBudget[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [query, setQuery] = useState("");
   const mission = missions.find((m) => m.id === selectedId) ?? null;
 
   const load = useCallback(async () => {
@@ -269,6 +271,14 @@ export function FinancePage() {
   }, [load]);
   useAutoRefresh(load, 30_000);
 
+  // Yang punya pemakaian atau batas tampil lebih dulu; sisanya disembunyikan sampai diminta.
+  const ranked = [...employees]
+    .filter((e) => !query.trim() || `${e.name} ${e.title}`.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => {
+      const weight = (e: EmployeeBudget) => (e.budget_daily !== null || e.budget_monthly !== null ? 1 : 0);
+      return b.spent_month - a.spent_month || weight(b) - weight(a) || a.name.localeCompare(b.name);
+    });
+  const visibleEmployees = showAll ? ranked : ranked.slice(0, 10);
   const fmt = metric === "cost" ? formatUsd : formatTokens;
   const metricLabel = metric === "cost" ? "Biaya (USD)" : "Token";
 
@@ -334,7 +344,7 @@ export function FinancePage() {
               ) : (
                 <div className="space-y-3" data-testid="limit-list">
                   {report.limits.map((l) => (
-                    <LimitMeter key={`${l.scope}-${l.label}-${l.period}`} label={`${l.label} (${l.period})`} spent={l.spent} limit={l.limit} format={formatUsd} />
+                    <LimitMeter key={`${l.scope}-${l.label}-${l.period}`} label={l.label} spent={l.spent} limit={l.limit} format={formatUsd} />
                   ))}
                 </div>
               )}
@@ -409,7 +419,14 @@ export function FinancePage() {
         {employees.length === 0 ? (
           <p className="text-xs text-slate-500">Belum ada AI Employee.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="space-y-2 overflow-x-auto">
+            <input
+              className="w-full max-w-xs rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100 outline-none focus:border-indigo-400"
+              placeholder="Cari AI Employee…"
+              aria-label="Cari AI Employee"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
             <table className="w-full text-sm" data-testid="employee-budgets">
               <thead className="text-xs text-slate-400">
                 <tr>
@@ -420,11 +437,16 @@ export function FinancePage() {
                 </tr>
               </thead>
               <tbody>
-                {employees.map((e) => (
+                {visibleEmployees.map((e) => (
                   <EmployeeRow key={e.id} row={e} canManage={canManage} onSaved={() => void load()} />
                 ))}
               </tbody>
             </table>
+            {ranked.length > 10 && (
+              <button className="text-xs text-indigo-300 hover:underline" onClick={() => setShowAll((v) => !v)} data-testid="employees-toggle">
+                {showAll ? "Tampilkan 10 teratas" : `Tampilkan semua (${ranked.length})`}
+              </button>
+            )}
           </div>
         )}
       </Card>

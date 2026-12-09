@@ -104,7 +104,7 @@ export function DailyBarChart({
               return (
                 <g key={d.day}>
                   {h > 0 && <path d={barPath(x, y, barW, h)} fill={SERIES_1} opacity={hover === null || hover === i ? 1 : 0.55} />}
-                  {i % 7 === 0 && (
+                  {(data.length - 1 - i) % 7 === 0 && (
                     <text x={x + barW / 2} y={height - 8} textAnchor="middle" fontSize="10" fill="#94a3b8">
                       {shortDay(d.day)}
                     </text>
@@ -126,8 +126,8 @@ export function DailyBarChart({
           {empty && <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-500">Belum ada pemakaian tercatat.</p>}
           {point && hover !== null && (
             <div
-              className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200 shadow"
-              style={{ left: `${((pad.left + hover * slot + slot / 2) / width) * 100}%` }}
+              className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200 shadow"
+              style={{ left: `${Math.min(92, Math.max(8, ((pad.left + hover * slot + slot / 2) / width) * 100))}%` }}
               role="tooltip"
             >
               <div className="text-slate-400">{point.day}</div>
