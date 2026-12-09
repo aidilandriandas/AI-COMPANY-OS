@@ -12,7 +12,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { key: "dashboard", label: "Executive Dashboard", icon: "◧", phase: 1, path: "/", permission: "dashboard:read" },
-  { key: "missions", label: "Mission Center", icon: "◎", phase: 4 },
+  { key: "missions", label: "Mission Center", icon: "◎", phase: 4, path: "/missions", permission: "missions:read" },
   { key: "employees", label: "Employee Center", icon: "◉", phase: 5 },
   { key: "workflow", label: "Workflow Studio", icon: "⇄", phase: 6 },
   { key: "office", label: "AI Office", icon: "▦", phase: 5 },
@@ -26,5 +26,5 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "integrations", label: "Integrations & Tools", icon: "⚙", phase: 9 },
   { key: "users", label: "Users & Access", icon: "☺", phase: 2, path: "/users", permission: "users:read" },
   { key: "audit", label: "Audit Log", icon: "☷", phase: 2, path: "/audit", permission: "audit:read" },
-  { key: "settings", label: "Settings", icon: "☰", phase: 4 },
+  { key: "settings", label: "Settings", icon: "☰", phase: 4, path: "/settings", permission: "settings:read" },
 ];

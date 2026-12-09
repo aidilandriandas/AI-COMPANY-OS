@@ -66,6 +66,21 @@ Rincian: [BRAIN_DESIGN.md](BRAIN_DESIGN.md).
 | Sinkronisasi berkala | `backend/app/main.py` (`_brain_sync_loop`, tidak berjalan di `APP_ENV=test`) |
 | UI | `apps/web/src/pages/BrainPage.tsx`, `apps/web/src/components/brain/` |
 
+## Yang dibangun di Phase 4
+
+Rincian: [POLICY_AND_AUTONOMY.md](POLICY_AND_AUTONOMY.md), [MISSION_TEMPLATES.md](MISSION_TEMPLATES.md).
+
+| Komponen | Lokasi |
+|---|---|
+| Aturan R0–R5 (murni) | `backend/app/policy/rules.py` |
+| Policy Engine, Kill Switch, keputusan | `backend/app/services/policy.py` |
+| Misi & template | `backend/app/services/missions.py`, `mission_templates.py` |
+| Settings runtime | `backend/app/services/runtime_settings.py` |
+| Dashboard | `backend/app/services/dashboard.py` |
+| Model & migrasi | `backend/app/models/mission.py`, `policy.py`, `0004_mission_core` |
+| API | `backend/app/api/mission_routes.py`, `/dashboard/summary` di `routes.py` |
+| UI | `apps/web/src/pages/MissionsPage.tsx`, `SettingsPage.tsx`, `DashboardPage.tsx`, `components/missions/`, `stores/missionStore.ts`, `stores/killSwitchStore.ts` |
+
 ## Keputusan arsitektur (ADR singkat)
 
 1. **Backend dijalankan dari root repository** (`uvicorn backend.app.main:app`) agar paket `backend`,
@@ -104,3 +119,16 @@ Rincian: [BRAIN_DESIGN.md](BRAIN_DESIGN.md).
     selalu berlabel MOCK.
 21. **`react-markdown` + `remark-gfm`** untuk merender catatan: tidak merender HTML mentah secara default
     (aman terhadap XSS dari isi catatan).
+22. **Policy Engine sebagai service backend yang dipanggil semua pelaku** (manusia, agent, sistem) dengan
+    `PolicyActor`: pemeriksaan izin ada di service, bukan hanya di endpoint, sehingga agent di Phase 5–6 tidak
+    bisa melewatinya.
+23. **Override policy disimpan sebagai baris opsional** (tanpa baris = bawaan kode): bawaan bisa diperbaiki
+    lewat kode, dan R3/R5 dijaga tiga lapis (validasi, CHECK database, `enforce_floor` saat evaluasi).
+24. **Kill Switch `.env` OR dashboard**: `.env` = sakelar darurat di luar aplikasi yang tidak bisa dimatikan dari
+    UI; dashboard = sakelar cepat Manager. Menyalakan membatalkan antrean R2–R5 agar tidak ada yang lolos setelah
+    sakelar dimatikan lagi.
+25. **Settings runtime = whitelist kunci + override di `system_settings`**: `.env` tetap sumber default dan
+    satu-satunya tempat rahasia & aturan terkunci.
+26. **Template misi sebagai data yang disinkronkan saat start** (upsert per `key` + `version`), bukan seed migrasi,
+    agar template bawaan bisa diperbarui tanpa migrasi.
+27. **Mission Switcher disimpan di localStorage (ID misi saja)**: bukan data sensitif; token tetap hanya di memori.

@@ -30,11 +30,12 @@ sehingga data development tidak tersentuh.
 | RBAC & audit | `uv run pytest backend/tests/test_rbac.py` | | Katalog = database, operator/viewer ditolak, 403 tercatat, kelola user, Manager terakhir dilindungi, filter & paginasi audit, audit append-only (UPDATE/DELETE/TRUNCATE ditolak) |
 | Brain unit | `uv run pytest backend/tests/test_brain_core.py` | | Validasi path (traversal, symlink, nama Windows), frontmatter, wikilink & resolusi Obsidian, secret scanner (deteksi + tidak salah tangkap placeholder), embedding mock, chunking, Git vault |
 | Brain end-to-end | `uv run pytest backend/tests/test_brain_api.py` | | Tulis → versi Git → indeks → cari → audit; konflik `base_hash`; rahasia ditolak; sinkronisasi Obsidian (tambah/ubah/hapus); edit Obsidian tidak ditimpa; file berisi rahasia dikeluarkan; riwayat, restore, hapus; ganti model & dimensi embedding → re-index; aturan agent (aturan/policy/playbook/locked/_inbox); konten web `unverified`; Context Builder (urutan, budget, data tak terverifikasi, rahasia); indeks dibangun ulang dari vault |
+| Misi & Policy | `uv run pytest backend/tests/test_missions_policy.py` | | Template, buat misi + catatan Brain, slug unik, rahasia ditolak, lifecycle & transisi tidak sah, KPI, RBAC operator/viewer; policy bawaan/global/misi, R3/R5 tak bisa `auto` (API, CHECK database, evaluasi saat data dimanipulasi), simulasi tidak mencatat, agent/sistem tidak bisa approve atau mengubah policy, keputusan Manager (R3 hanya lewat Approval Center), misi dijeda hanya R0; Kill Switch global menghentikan R2–R5 + membatalkan antrean, approve ditolak saat aktif, aturan kendali (agent/sistem/`.env`), Kill Switch per misi; settings (izin per kunci, kunci terkunci ditolak, validasi, reset); dashboard dengan angka nyata & per misi |
 | Kebersihan repo | `uv run pytest backend/tests/test_repo_hygiene.py` | | Kode sumber tidak ikut ter-ignore oleh `.gitignore` |
 | Integrasi | `uv run pytest -m integration` | `backend/tests/test_integration_infra.py` | PostgreSQL nyata (query, transaksi, pgvector), Redis nyata (set/get/TTL), health endpoint end-to-end. **Di-skip dengan pesan jelas** bila Docker tidak berjalan. |
 | Typecheck frontend | `npm run typecheck` | `apps/web` | TypeScript strict |
-| Unit frontend | `npm test` | `apps/web/src/**/*.test.tsx` | Vitest + Testing Library. Brain Explorer: operator hanya baca, wikilink & backlink, HTML mentah tidak dirender, edit wajib diff dulu + `base_hash`, rahasia memblokir simpan, konflik → salinan konflik, sorotan pencarian tanpa HTML, catatan berisi rahasia disembunyikan. Sebelumnya: redirect ke login, login sukses/gagal, token tidak di localStorage, refresh otomatis saat 401, menu & halaman sesuai permission, logout, backend mati, buat user, audit log |
-| E2E | `npm run test:e2e` | `apps/web/e2e/` | Playwright + backend nyata: login, dashboard, sesi bertahan setelah reload, audit log, users, logout, password salah; Brain: buat catatan lewat diff, rahasia ditolak, edit, cari, riwayat versi, hapus, tercatat di audit (catatan sementara dihapus lagi) |
+| Unit frontend | `npm test` | `apps/web/src/**/*.test.tsx` | Vitest + Testing Library. Mission Center: Mission Switcher memfilter dashboard, buat misi dari template (placeholder wajib diganti), tombol status sesuai backend, R3/R5 tanpa opsi Otomatis, operator hanya melihat, banner Kill Switch, R3 tidak bisa di-approve di antrean. Brain Explorer: operator hanya baca, wikilink & backlink, HTML mentah tidak dirender, edit wajib diff dulu + `base_hash`, rahasia memblokir simpan, konflik → salinan konflik, sorotan pencarian tanpa HTML, catatan berisi rahasia disembunyikan. Sebelumnya: redirect ke login, login sukses/gagal, token tidak di localStorage, refresh otomatis saat 401, menu & halaman sesuai permission, logout, backend mati, buat user, audit log |
+| E2E | `npm run test:e2e` | `apps/web/e2e/` | Playwright + backend nyata: login, dashboard, sesi bertahan setelah reload, audit log, users, logout, password salah; Brain: buat catatan lewat diff, rahasia ditolak, edit, cari, riwayat versi, hapus, tercatat di audit (catatan sementara dihapus lagi); Mission Center: buat misi, jalankan, jeda, Mission Switcher, ubah & reset policy R4, simulasi, Kill Switch nyala/mati, arsipkan misi |
 
 ## Tes keamanan yang sudah ada
 
@@ -45,6 +46,10 @@ sehingga data development tidak tersentuh.
 - Konten web berisi instruksi palsu tidak dapat mengubah aturan/policy/playbook dan selalu dibungkus sebagai data di konteks.
 - Ganti model embedding → re-index berjalan, pencarian keyword tetap berfungsi.
 - Perubahan dari Obsidian terdeteksi & terindeks; konflik tidak menimpa diam-diam.
+- Kill Switch langsung menghentikan tindakan R2–R5.
+- Tindakan R5 (dan R3) selalu membutuhkan approval Manager, bahkan jika policy diubah/dimanipulasi.
+- AI CEO / agent mana pun tidak dapat menyetujui atau mengubah policy.
+- User tanpa izin tidak dapat mengubah konfigurasi sensitif.
 
 - Aplikasi menolak start bila `REQUIRE_MANAGER_REVIEW_BEFORE_UPLOAD=false` atau `ALLOW_UNAPPROVED_PUBLISH=true`.
 - Production/staging menolak start tanpa `JWT_SECRET`/`ENCRYPTION_KEY` kuat.

@@ -1,6 +1,18 @@
 import { useAuthStore } from "../stores/authStore";
 import type {
+  ActionRequestRecord,
+  ActionStatus,
   AuditLogPage,
+  KillSwitch,
+  Mission,
+  MissionAction,
+  MissionInput,
+  MissionTemplate,
+  PolicyDecision,
+  PolicyMode,
+  PolicyView,
+  RiskLevel,
+  SettingsView,
   BrainCommit,
   BrainContext,
   BrainContextRequest,
@@ -152,7 +164,58 @@ export const api = {
   revokeSession: (id: string) => request<void>(`/api/v1/auth/sessions/${id}`, { method: "DELETE" }),
 
   health: () => request<HealthReport>("/api/v1/health"),
-  dashboardSummary: () => request<DashboardSummary>("/api/v1/dashboard/summary"),
+  dashboardSummary: (missionId?: string | null) =>
+    request<DashboardSummary>(`/api/v1/dashboard/summary?${queryString({ mission_id: missionId })}`),
+
+  missions: {
+    list: (includeArchived = false) =>
+      request<Mission[]>(`/api/v1/missions?${queryString({ include_archived: includeArchived ? "true" : undefined })}`),
+    get: (id: string) => request<Mission>(`/api/v1/missions/${id}`),
+    templates: () => request<MissionTemplate[]>("/api/v1/mission-templates"),
+    create: (body: MissionInput & { template_key: string | null }) =>
+      request<Mission>("/api/v1/missions", { method: "POST", body }),
+    update: (id: string, body: MissionInput) => request<Mission>(`/api/v1/missions/${id}`, { method: "PUT", body }),
+    changeStatus: (id: string, action: MissionAction) =>
+      request<Mission>(`/api/v1/missions/${id}/status`, { method: "POST", body: { action } }),
+    killSwitch: (id: string, active: boolean, reason: string) =>
+      request<Mission>(`/api/v1/missions/${id}/kill-switch`, { method: "POST", body: { active, reason } }),
+  },
+
+  killSwitch: {
+    get: () => request<KillSwitch>("/api/v1/kill-switch"),
+    set: (active: boolean, reason: string) =>
+      request<KillSwitch>("/api/v1/kill-switch", { method: "POST", body: { active, reason } }),
+  },
+
+  policy: {
+    get: (missionId?: string | null) => request<PolicyView>(`/api/v1/policy?${queryString({ mission_id: missionId })}`),
+    update: (level: RiskLevel, mode: PolicyMode | null, missionId?: string | null, note = "") =>
+      request<PolicyView>(`/api/v1/policy/${level}`, {
+        method: "PUT",
+        body: { mode, mission_id: missionId ?? null, note },
+      }),
+    evaluate: (risk_level: RiskLevel, missionId?: string | null) =>
+      request<PolicyDecision>("/api/v1/policy/evaluate", {
+        method: "POST",
+        body: { risk_level, mission_id: missionId ?? null },
+      }),
+  },
+
+  actionRequests: {
+    list: (params: { status?: ActionStatus; mission_id?: string | null } = {}) =>
+      request<ActionRequestRecord[]>(`/api/v1/action-requests?${queryString(params)}`),
+    decide: (id: string, decision: "approve" | "reject", note: string) =>
+      request<ActionRequestRecord>(`/api/v1/action-requests/${id}/decision`, {
+        method: "POST",
+        body: { decision, note },
+      }),
+  },
+
+  settings: {
+    get: () => request<SettingsView>("/api/v1/settings"),
+    update: (values: Record<string, number | null>, reset: string[] = []) =>
+      request<SettingsView>("/api/v1/settings", { method: "PATCH", body: { values, reset } }),
+  },
 
   users: () => request<UserRecord[]>("/api/v1/users"),
   roles: () => request<RoleRecord[]>("/api/v1/roles"),

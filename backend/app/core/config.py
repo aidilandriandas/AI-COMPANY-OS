@@ -16,8 +16,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-APP_VERSION = "0.3.0"
-CURRENT_PHASE = 3
+APP_VERSION = "0.4.0"
+CURRENT_PHASE = 4
 
 INSECURE_SECRET_VALUES = {"", "change-me", "changeme", "secret", "dev-secret"}
 

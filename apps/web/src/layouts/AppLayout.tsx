@@ -1,10 +1,18 @@
+import { useCallback } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { KillSwitchBanner } from "../components/missions/KillSwitchBanner";
+import { MissionSwitcher } from "../components/missions/MissionSwitcher";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { api } from "../services/api";
 import { useAuthStore } from "../stores/authStore";
+import { useKillSwitchStore } from "../stores/killSwitchStore";
+import { useMissionStore } from "../stores/missionStore";
 import { NAV_ITEMS } from "./navigation";
 
 const TITLES: Record<string, { title: string; subtitle: string }> = {
   "/": { title: "Executive Dashboard", subtitle: "Ringkasan status sistem perusahaan AI" },
+  "/missions": { title: "Mission Center", subtitle: "Misi perusahaan: tujuan, KPI, anggaran, status, dan kebijakan otonomi" },
+  "/settings": { title: "Settings", subtitle: "Policy Engine, Kill Switch, dan pengaturan operasional" },
   "/users": { title: "Users & Access", subtitle: "Akun manusia, role, dan hak akses (RBAC)" },
   "/brain": { title: "Brain Explorer", subtitle: "Otak permanen perusahaan — kompatibel Obsidian, tetap ada saat provider AI diganti" },
   "/audit": { title: "Audit Log", subtitle: "Catatan semua tindakan penting — tidak dapat diubah atau dihapus" },
@@ -17,6 +25,14 @@ export function AppLayout({ currentPhase }: { currentPhase: number }) {
   const navigate = useNavigate();
   const permissions = new Set(user?.permissions ?? []);
   const heading = TITLES[location.pathname] ?? TITLES["/"];
+  const canReadMissions = permissions.has("missions:read");
+  const loadMissions = useMissionStore((s) => s.load);
+  const refreshKillSwitch = useKillSwitchStore((s) => s.refresh);
+  const poll = useCallback(() => {
+    void refreshKillSwitch();
+    if (canReadMissions) void loadMissions();
+  }, [refreshKillSwitch, loadMissions, canReadMissions]);
+  useAutoRefresh(poll, 30_000);
 
   const items = NAV_ITEMS.filter((item) => !item.permission || item.phase > currentPhase || permissions.has(item.permission));
 
@@ -85,7 +101,8 @@ export function AppLayout({ currentPhase }: { currentPhase: number }) {
             <h1 className="text-xl font-semibold tracking-tight">{heading.title}</h1>
             <p className="text-sm text-slate-400">{heading.subtitle}</p>
           </div>
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {canReadMissions && <MissionSwitcher />}
             <span className="rounded-full border border-slate-700 px-3 py-1 text-slate-300">Phase {currentPhase}</span>
             {user && (
               <>
@@ -108,6 +125,7 @@ export function AppLayout({ currentPhase }: { currentPhase: number }) {
             )}
           </div>
         </header>
+        <KillSwitchBanner />
         <main className="flex-1 px-6 py-6">
           <Outlet />
         </main>

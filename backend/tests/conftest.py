@@ -21,6 +21,7 @@ from backend.app.core.config import PROJECT_ROOT, Settings, get_settings
 TEST_JWT_SECRET = "test-jwt-secret-" + "x" * 40
 MANAGER_PASSWORD = "Kopi-Pagi-2026!"
 OPERATOR_PASSWORD = "Teh-Sore-2026!"
+VIEWER_PASSWORD = "Susu-Malam-2026!"
 
 
 def _clear_caches() -> None:
@@ -85,6 +86,10 @@ def db_ready(
     _clear_caches()
     engine = create_engine(test_database_url)
     with engine.begin() as conn:
+        conn.execute(text("DELETE FROM action_requests"))
+        conn.execute(text("DELETE FROM autonomy_policies"))
+        conn.execute(text("DELETE FROM missions"))
+        conn.execute(text("DELETE FROM system_settings"))
         conn.execute(text("DELETE FROM context_snapshots"))
         conn.execute(text("DELETE FROM memory_notes"))
         conn.execute(text("DELETE FROM sessions"))
@@ -145,6 +150,12 @@ def manager_token(db_client: TestClient) -> str:
 def operator_token(db_client: TestClient) -> str:
     make_user("operator1", OPERATOR_PASSWORD, ["operator"])
     return login(db_client, "operator1", OPERATOR_PASSWORD)
+
+
+@pytest.fixture()
+def viewer_token(db_client: TestClient) -> str:
+    make_user("viewer1", VIEWER_PASSWORD, ["viewer"])
+    return login(db_client, "viewer1", VIEWER_PASSWORD)
 
 
 def auth(token: str) -> dict[str, str]:

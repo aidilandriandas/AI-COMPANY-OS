@@ -122,6 +122,19 @@ Ditunda: `memory_proposals` (usulan disimpan sebagai file di `_inbox/`, sesuai p
 kebenaran; tabel dibuat bersama Memory Inbox UI) dan `memory_access_logs` (penulisan sudah tercatat di
 `activity_logs`; log baca dibuat bersama Agent Mind View).
 
+## Tabel Mission & Policy (Phase 4, migrasi `0004_mission_core`)
+
+| Tabel | Isi | Catatan |
+|---|---|---|
+| `mission_templates` | `key` unik, nama, deskripsi, `goal_template`, `default_kpis` & `departments` (JSONB), `is_builtin`, `version` | Template bawaan disinkronkan dari kode saat start |
+| `missions` | `slug` unik (CHECK format), nama, tujuan, `status` (CHECK 7 status), `template_id`, `kill_switch` + alasan + waktu, anggaran harian/bulanan/total (CHECK ≥ 0), `brain_path`, `created_by`, waktu mulai/jeda/selesai/arsip | Index `status`. Tidak pernah dihapus (arsip) |
+| `mission_kpis` | `mission_id` (CASCADE), nama, `target_value` (CHECK ≥ 0), satuan, `period` (CHECK), `current_value` (NULL = belum diukur), urutan | |
+| `autonomy_policies` | `mission_id` (NULL = global), `risk_level` R0–R5, `mode` auto/approval/blocked, catatan, `updated_by` | `UNIQUE NULLS NOT DISTINCT (mission_id, risk_level)`; **CHECK `locked_levels_never_auto`**: R3/R5 tidak pernah `auto`. Tanpa baris = nilai bawaan kode |
+| `action_requests` | misi, level, `action_type`, ringkasan, `payload` (disensor), peminta (user/agent/system), `status` (allowed/pending/blocked/approved/rejected/cancelled), alasan policy, keputusan (oleh, waktu, catatan) | Index status, misi, waktu |
+| `system_settings` | `key` (PK), `value` JSONB, `updated_by` | Override `.env` dari dashboard + status Kill Switch global |
+
+Seed: permission `missions:read` untuk manager, operator, viewer.
+
 ## Konvensi
 
 - UUID primary key, `created_at`/`updated_at` timestamptz, foreign key + index eksplisit, constraint `CHECK`.
@@ -131,5 +144,5 @@ kebenaran; tabel dibuat bersama Memory Inbox UI) dan `memory_access_logs` (penul
 
 ## Rencana tabel berikutnya
 
-Tabel domain lain (missions, ai_employees, artifacts, approvals, publishing, dll.) dibuat pada fase
+Tabel domain lain (ai_employees, artifacts, approvals, publishing, dll.) dibuat pada fase
 yang membangun fiturnya — lihat [MASTER_PROMPT.md](MASTER_PROMPT.md) Bagian 8.

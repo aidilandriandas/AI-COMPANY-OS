@@ -90,6 +90,31 @@ tambahan selain `detail` (mis. `current_hash`, `conflict_path`, `findings`, `kin
 | GET | `/brain/health` | Statistik vault, indeks, embedding, Git, sinkronisasi |
 | POST | `/brain/context` | `{"agent"?, "mission"?, "task_path"?, "query"?, "max_tokens"?}` → konteks tersusun, bagian, perkiraan token, catatan yang tidak dimasukkan. Tidak memanggil AI |
 
+## Mission Core, Policy Engine, Kill Switch, Settings (Phase 4)
+
+Kesalahan domain dikembalikan sebagai `{"detail": "..."}` dengan kode 403 (izin), 404, 409 (status/aturan
+bertentangan), atau 422 (data tidak valid, termasuk aturan terkunci).
+
+| Method | Path | Permission | Keterangan |
+|---|---|---|---|
+| GET | `/api/v1/mission-templates` | `missions:read` | Template bawaan (`content-factory`, `startup-builder`, `website-growth`, `blank`) |
+| GET | `/api/v1/missions` | `missions:read` | Filter `status`, `include_archived`. Tiap misi: KPI, anggaran, `allowed_actions`, `pending_requests`, `brain_path` |
+| POST | `/api/v1/missions` | `missions:manage` | `{"name", "goal", "template_key"?, "slug"?, "kpis": [{"name","target_value","unit","period"}], "budget_daily"?, "budget_monthly"?, "budget_total"?}` → `201` + `brain_note: created/existing`. Rahasia di teks → `422` |
+| GET | `/api/v1/missions/{id}` | `missions:read` | Detail misi |
+| PUT | `/api/v1/missions/{id}` | `missions:manage` | Ubah nama, tujuan, KPI, anggaran. Misi diarsipkan → `409` |
+| POST | `/api/v1/missions/{id}/status` | `missions:manage` | `{"action": "start"|"pause"|"complete"|"archive"}`; transisi tidak sah → `409` |
+| POST | `/api/v1/missions/{id}/kill-switch` | `kill_switch:toggle` | `{"active", "reason"}` (alasan wajib saat menyalakan) |
+| GET | `/api/v1/kill-switch` | `dashboard:read` | `{"active", "env_forced", "reason", "changed_at", "changed_by", "stopped_levels"}` |
+| POST | `/api/v1/kill-switch` | `kill_switch:toggle` | `{"active", "reason"}`. Mematikan saat `KILL_SWITCH=true` di `.env` → `409` |
+| GET | `/api/v1/policy?mission_id=` | `settings:read` | Matriks R0–R5: mode bawaan/global/misi/efektif, sumber, terkunci |
+| PUT | `/api/v1/policy/{R0..R5}` | `settings:manage` | `{"mode": "auto"|"approval"|"blocked"|null, "mission_id"?, "note"?}`; `null` = hapus override. R3/R5 `auto` → `422` |
+| POST | `/api/v1/policy/evaluate` | `settings:read` | `{"risk_level", "mission_id"?}` → `outcome` (`allowed`/`requires_approval`/`blocked`) + alasan. Simulasi, tidak dicatat |
+| GET | `/api/v1/action-requests` | `missions:read` | Filter `status`, `mission_id`, `limit` |
+| POST | `/api/v1/action-requests/{id}/decision` | `approval:decide` | `{"decision": "approve"|"reject", "note"?}`. R3 approve → `409` (lewat Approval Center, Phase 8); diblokir policy/Kill Switch → `409` |
+| GET | `/api/v1/settings` | `settings:read` | `editable` (nilai efektif, sumber `env`/`database`, `can_edit`), `locked`, `environment`, `providers`. Tanpa rahasia |
+| PATCH | `/api/v1/settings` | per kunci | `{"values": {"approval_expiry_days": 3}, "reset": ["daily_budget_limit"]}`. Kunci tak dikenal/terkunci → `403` |
+| GET | `/api/v1/dashboard/summary?mission_id=` | `dashboard:read` | Lihat di bawah |
+
 ### GET /api/v1/health
 
 ```json
@@ -112,7 +137,9 @@ Status komponen: `ok`, `mock` (provider tiruan, tanpa biaya), `degraded`, `down`
 
 ### GET /api/v1/dashboard/summary
 
-Metrik yang fiturnya belum dibangun bernilai `value: null` + `available_in_phase` (bukan nol). Objek `safety`
+Tanpa `mission_id` = semua misi; dengan `mission_id` = satu misi (Mission Switcher). Berisi `scope`, `metrics`
+(misi aktif, misi berjalan, menunggu keputusan — angka nyata), `mission_status_counts`, `missions`, `kpis`,
+`kill_switch`, dan `safety`. Metrik yang fiturnya belum dibangun bernilai `value: null` + `available_in_phase` (bukan nol). Objek `safety`
 berisi `manager_review_required` (selalu `true`, `manager_review_locked: true`), `allow_unapproved_publish`
 (selalu `false`), `publishing_enabled`, `auto_upload_after_approval`, `approval_expiry_days`, `kill_switch`,
 `autonomy_mode`.

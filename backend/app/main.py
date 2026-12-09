@@ -21,10 +21,12 @@ from fastapi.responses import JSONResponse
 from backend.app.api.admin_routes import router as admin_router
 from backend.app.api.auth_routes import router as auth_router
 from backend.app.api.brain_routes import router as brain_router
+from backend.app.api.mission_routes import router as mission_router
 from backend.app.api.routes import router
 from backend.app.core.config import APP_VERSION, get_settings
 from backend.app.core.logging import configure_logging
 from backend.app.services.brain.service import BrainError, BrainService
+from backend.app.services.errors import DomainError
 from brain_engine.vault.structure import initialize_vault
 
 logger = logging.getLogger("aicos")
@@ -87,6 +89,15 @@ def create_app() -> FastAPI:
                 logger.info("Repository Git vault Brain dibuat di %s", settings.brain_path)
         except Exception:  # noqa: BLE001
             logger.exception("Gagal menyiapkan Git vault Brain")
+        try:
+            from backend.app.database.session import get_session_factory
+            from backend.app.services.mission_templates import sync_builtin_templates
+
+            with get_session_factory()() as db:
+                if sync_builtin_templates(db):
+                    logger.info("Template misi bawaan disinkronkan")
+        except Exception:  # noqa: BLE001 — database belum siap tidak boleh menghentikan start
+            logger.warning("Gagal menyinkronkan template misi (database belum siap?)", exc_info=True)
         sync_task = None
         if settings.app_env != "test":
             sync_task = asyncio.create_task(_brain_sync_loop(settings))
@@ -152,10 +163,15 @@ def create_app() -> FastAPI:
     async def brain_error_handler(_: Request, exc: BrainError) -> JSONResponse:
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.message, **exc.extra})
 
+    @app.exception_handler(DomainError)
+    async def domain_error_handler(_: Request, exc: DomainError) -> JSONResponse:
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.message, **exc.extra})
+
     app.include_router(router)
     app.include_router(auth_router)
     app.include_router(admin_router)
     app.include_router(brain_router)
+    app.include_router(mission_router)
     return app
 
 

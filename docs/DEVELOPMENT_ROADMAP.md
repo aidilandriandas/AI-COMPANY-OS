@@ -6,8 +6,8 @@ Setiap fase baru dimulai **setelah disetujui Manager**. Rincian setiap fase: [MA
 |---|---|---|
 | 1 | Project Foundation: monorepo, FastAPI, React, PostgreSQL+pgvector, Redis, Docker Compose, env, logging, health check, vault Brain kosong, dashboard awal, tes, dokumentasi | ✅ Selesai |
 | 2 | Database & Authentication: model, migrasi, login Manager, JWT/session, RBAC, audit log + dukungan Linux | ✅ Selesai |
-| 3 | Brain Core: baca/tulis vault, frontmatter, wikilink, indeks full-text + embedding (mock), Git versioning, secret scanner, Context Builder, Brain Explorer v1 | ✅ Selesai (menunggu persetujuan) |
-| 4 | Manager Dashboard & Mission Core: navigasi, Mission Switcher, Mission Center, Settings, Policy Engine dasar, Kill Switch | ⏳ |
+| 3 | Brain Core: baca/tulis vault, frontmatter, wikilink, indeks full-text + embedding (mock), Git versioning, secret scanner, Context Builder, Brain Explorer v1 | ✅ Selesai |
+| 4 | Manager Dashboard & Mission Core: navigasi, Mission Switcher, Mission Center, Settings, Policy Engine dasar, Kill Switch | ✅ Selesai (menunggu persetujuan) |
 | 5 | AI Employee & Template System, Mission Builder, AI Office v1 | ⏳ |
 | 6 | AI Orchestration (LangGraph, checkpoint, handoff, queue, retry), event real-time, AI Office v2 | ⏳ |
 | 7 | Mission Content Factory: research, creative, voice, visual, subtitle, FFmpeg, QC | ⏳ |
@@ -50,3 +50,15 @@ dibuat pada fase yang membangun fiturnya, agar skema tidak dibuat sebelum kebutu
 - Tes: 128 tes backend, 21 tes frontend, 3 tes E2E.
 
 Ditunda ke Phase 10 sesuai roadmap: Graph View, Ask the Brain, Agent Mind View, Memory Inbox UI, Timeline, Pin/Lock/Archive dari UI, Export ZIP, Brain Keeper.
+
+## Hasil Phase 4
+
+- Database (migrasi `0004`): `mission_templates`, `missions`, `mission_kpis`, `autonomy_policies` (CHECK: R3/R5 tidak pernah `auto`), `action_requests`, `system_settings`; permission baru `missions:read` (Manager, Operator, Viewer).
+- Mission Core: buat/ubah misi dari 4 template bawaan, KPI, anggaran, lifecycle draft → running ⇄ paused → completed → archived, catatan Brain `01-missions/<slug>/mission.md` otomatis, tolak rahasia.
+- Policy Engine R0–R5: matriks global + override per misi, batas minimum terkunci R3/R5 berlapis tiga, simulasi, `request_action` untuk agent (Phase 5+), keputusan Manager (R3 hanya lewat Approval Center Phase 8), agent tidak bisa approve/mengubah policy.
+- Kill Switch global (dashboard atau `.env`, yang dari `.env` tidak bisa dimatikan dari UI) dan per misi: R2–R5 diblokir seketika + permintaan menunggu dibatalkan; sistem hanya boleh menyalakan.
+- Settings runtime (override `.env` dari dashboard dengan permission per kunci) + tampilan aturan terkunci, lingkungan, provider (MOCK).
+- Frontend: Mission Switcher di header (disimpan di localStorage), banner Kill Switch, Executive Dashboard nyata (misi aktif/berjalan, menunggu keputusan, misi per status, KPI, daftar misi, antrean keputusan), Mission Center, Settings.
+- Tes: 146 tes backend, 28 tes frontend, 4 tes E2E.
+
+Ditunda: penegakan budget otomatis (Phase 10), Mission Builder AI CEO & ekspor/impor template (Phase 5), notifikasi (Phase 6/8), kredensial provider terenkripsi dari dashboard (bersama integrasi provider nyata).

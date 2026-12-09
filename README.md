@@ -5,13 +5,24 @@ startup, website + promosi, dll.), memiliki **Brain** (otak permanen kompatibel 
 (kantor virtual), dan **Human Manager** yang memegang kendali penuh. Setiap upload **wajib direview dan
 di-approve Manager** — aturan ini terkunci.
 
-> **Status: Phase 3 — Brain Core selesai** (menunggu persetujuan untuk Phase 4).
+> **Status: Phase 4 — Manager Dashboard & Mission Core selesai** (menunggu persetujuan untuk Phase 5).
 > Yang sudah berjalan: backend FastAPI, dashboard React, PostgreSQL 16 + pgvector, Redis 7, health check,
 > logging dengan penyensoran rahasia, login Manager, JWT + sesi, RBAC, audit log append-only, dan
 > **Brain**: vault Markdown kompatibel Obsidian dengan riwayat versi Git, indeks & pencarian (keyword + semantik),
-> secret scanner, sinkronisasi dua arah dengan Obsidian, Context Builder, dan **Brain Explorer**.
+> secret scanner, sinkronisasi dua arah dengan Obsidian, Context Builder, dan **Brain Explorer**;
+> **Mission Center** (misi, KPI, anggaran, status, template), **Mission Switcher**, Executive Dashboard dengan
+> angka nyata, **Policy Engine** R0–R5 (R3/R5 terkunci), **Kill Switch** global & per misi, dan **Settings**.
 > Berjalan di **Windows dan Linux**. Fitur lain dibangun bertahap (lihat
 > [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)).
+
+| Executive Dashboard | Mission Center |
+|---|---|
+| ![Dashboard](docs/images/phase4-dashboard.png) | ![Mission Center](docs/images/phase4-mission-center.png) |
+| **Settings — Policy Engine** | **Kill Switch aktif** |
+| ![Settings](docs/images/phase4-settings.png) | ![Kill Switch](docs/images/phase4-kill-switch.png) |
+
+Policy & Kill Switch: [docs/POLICY_AND_AUTONOMY.md](docs/POLICY_AND_AUTONOMY.md) · Misi & template:
+[docs/MISSION_TEMPLATES.md](docs/MISSION_TEMPLATES.md).
 
 | Brain Explorer — catatan | Editor dengan diff wajib |
 |---|---|

@@ -1,6 +1,6 @@
 [project]
 name = "ai-company-os"
-version = "0.3.0"
+version = "0.4.0"
 description = "AI Company OS — platform perusahaan AI multi-misi dengan Brain permanen (Phase 1: Foundation)"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

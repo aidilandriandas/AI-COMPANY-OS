@@ -9,7 +9,7 @@
 4. Mock provider berlabel jelas `MOCK`; adapter yang belum dibuat tidak pernah dilaporkan sebagai terhubung.
 5. Database dan Redis hanya di-bind ke `127.0.0.1` dan tidak boleh diekspos ke internet.
 
-## Sudah diterapkan (Phase 1–3)
+## Sudah diterapkan (Phase 1–4)
 
 | Kontrol | Implementasi |
 |---|---|
@@ -41,6 +41,11 @@
 | Brain: tampilan | Markdown dirender tanpa HTML mentah dan tanpa memuat gambar eksternal; sorotan hasil pencarian bukan HTML |
 | Brain: Git vault | Hook git dimatikan (`core.hooksPath`), tanpa signing/prompt, identitas commit lokal `*@*.aicos.local` (bukan email asli) |
 | Brain: audit | Tulis, hapus, restore, usulan, penolakan, dan sinkronisasi tercatat dengan diff |
+| Policy Engine | R3 (publish) & R5 (critical) tidak pernah otomatis: ditolak API, dicegah CHECK constraint database, dan dinaikkan ke "butuh approval" saat evaluasi apa pun isi database. Lihat [POLICY_AND_AUTONOMY.md](POLICY_AND_AUTONOMY.md) |
+| Kill Switch | Global (dashboard / `.env`, yang dari `.env` tak bisa dimatikan dari UI) & per misi: R2–R5 diblokir seketika, permintaan menunggu dibatalkan, approve ditolak selama aktif. AI Employee tidak dapat mengendalikannya; sistem hanya boleh menyalakan |
+| Keputusan & policy | Hanya akun manusia dengan permission yang dapat approve/reject, mengubah policy, atau settings — diperiksa di service (bukan hanya endpoint) sehingga agent tidak bisa melewatinya |
+| Settings | Hanya kunci whitelist yang bisa diubah dari dashboard, permission per kunci; aturan terkunci, rahasia, dan provider ditolak (403 + audit). API settings tidak pernah mengembalikan rahasia |
+| Misi | Teks misi berisi rahasia ditolak; catatan Brain misi tidak menimpa catatan yang sudah ada |
 | `.gitignore` | Pola data lokal (`/brain/`, `/logs/`) di-anchor ke root; tes otomatis memastikan kode sumber tidak ikut ter-ignore |
 
 ## Belum diterapkan (fase berikutnya)
@@ -50,7 +55,7 @@
 - Enkripsi OAuth token & kredensial provider — Phase 8/9.
 - Memory Inbox UI (approve/reject usulan agent), Pin/Lock/Archive dari UI — Phase 10.
 - Secret scanner berbasis entropi untuk rahasia berformat tak dikenal — dipertimbangkan.
-- Policy Engine (R0–R5), Kill Switch aktif, approval terikat hash — Phase 4 & 8.
+- Approval terikat hash artefak + Review Package — Phase 8. Penegakan budget otomatis (R2) — Phase 10.
 - Backup database & vault — Phase 10.
 
 ## Melaporkan masalah

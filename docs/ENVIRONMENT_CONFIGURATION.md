@@ -63,9 +63,9 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `STORAGE_WARNING_FREE_GB` | `20` | Peringatan bila ruang disk kosong di bawah nilai ini |
 | | `FFMPEG_PATH`, `STORAGE_PROVIDER` | | FFmpeg mulai Phase 7 |
 | Policy | `AUTO_UPLOAD_AFTER_APPROVAL` | `true` | Upload otomatis setelah approval |
-| | `APPROVAL_EXPIRY_DAYS` | `7` | 1–30 |
+| | `APPROVAL_EXPIRY_DAYS` | `7` | 1–30. Bisa di-override dari Settings (lihat di bawah) |
 | | `PUBLISHING_ENABLED` | `false` | |
-| | `KILL_SWITCH` | `false` | |
+| | `KILL_SWITCH` | `false` | `true` = Kill Switch global ON yang **tidak bisa dimatikan dari dashboard**. Manager juga bisa menyalakan Kill Switch dari Settings tanpa restart |
 | AI Office | `OFFICE_*` | lihat `.env.example` | Dipakai mulai Phase 5 |
 | Workers | `MAX_CONCURRENT_WORKERS` / `MAX_CONCURRENT_RENDER_JOBS` | `2` / `1` | |
 | | `DAILY_VIDEO_TARGET` | `5` | |
@@ -80,3 +80,10 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | `AICOS_E2E_USER`, `AICOS_E2E_PASSWORD` | Tes E2E Playwright |
 | `PW_CHROMIUM_PATH` | Opsional: path Chromium untuk Playwright |
 | `AICOS_BACKEND_URL` | Opsional: target proxy Vite (default `http://127.0.0.1:8000`) |
+
+## Override dari dashboard (Phase 4)
+
+`APPROVAL_EXPIRY_DAYS`, `DAILY_VIDEO_TARGET`, `MAX_CONCURRENT_WORKERS`, `MAX_CONCURRENT_RENDER_JOBS`,
+`DAILY_BUDGET_LIMIT`, `MONTHLY_BUDGET_LIMIT` dapat diubah Manager di **Settings** tanpa restart. Nilai disimpan di
+tabel `system_settings` dan mengalahkan `.env`; *Kembali ke .env* menghapus override. Variabel lain (termasuk
+semua rahasia dan nilai terkunci) hanya dari `.env`.
