@@ -1,6 +1,6 @@
 [project]
 name = "ai-company-os"
-version = "0.2.0"
+version = "1.0.0"
 description = "AI Company OS — platform perusahaan AI multi-misi dengan Brain permanen (Phase 1: Foundation)"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -16,6 +16,16 @@ dependencies = [
     "argon2-cffi>=23.1",
     "pyjwt>=2.9",
     "email-validator>=2.2",
+    "pyyaml>=6.0.4",
+    "pgvector>=0.5.1",
+    "langgraph>=1.3.0",
+    "langgraph-checkpoint-postgres>=3.2.1",
+    "psycopg-pool>=3.3.4",
+    "celery[redis]>=5.4",
+    "pillow>=13.0.0",
+    "cryptography>=51.0.1",
+    "anthropic>=1.0",
+    "google-genai>=1.0",
 ]
 
 [dependency-groups]
@@ -23,6 +33,7 @@ dev = [
     "pytest>=8.3",
     "httpx>=0.27",
     "ruff>=0.6",
+    "types-pyyaml>=6.0.12.20261122",
 ]
 
 [tool.uv]

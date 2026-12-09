@@ -20,7 +20,9 @@ from backend.app.core.config import APP_VERSION, CURRENT_PHASE, Settings
 from backend.app.database.engine import get_engine
 from backend.app.database.redis_client import get_redis
 from backend.app.schemas.health import ComponentHealth, HealthReport
+from backend.app.services.llm import ai_status
 from brain_engine.vault.structure import inspect_vault
+from brain_engine.versioning.git_vault import git_available
 from integrations.llm.registry import provider_status
 
 logger = logging.getLogger(__name__)
@@ -99,12 +101,18 @@ def check_redis() -> ComponentHealth:
 
 
 def check_ai_provider(settings: Settings) -> ComponentHealth:
-    status = provider_status("ai", settings.ai_provider, bool(settings.ai_api_key.get_secret_value()))
+    status = ai_status(settings, settings.ai_provider)
     others = {
         kind: provider_status(kind, getattr(settings, f"{kind}_provider")).state
         for kind in ("embedding", "search", "tts", "image", "video")
     }
-    component_state = {"MOCK": "mock", "NOT_CONFIGURED": "degraded", "NOT_IMPLEMENTED": "degraded"}[
+    component_state = {
+        "MOCK": "mock",
+        "LOCAL": "ok",
+        "CONFIGURED": "ok",
+        "NOT_CONFIGURED": "degraded",
+        "NOT_IMPLEMENTED": "degraded",
+    }[
         status.state
     ]
     return ComponentHealth(
@@ -172,6 +180,8 @@ def check_brain(settings: Settings) -> ComponentHealth:
         "note_count": status.note_count,
         "size_kb": round(status.size_bytes / 1024, 1),
         "missing_folders": status.missing_folders,
+        "git_versioning": settings.brain_git_versioning,
+        "git_available": git_available(),
     }
     if not status.exists:
         return ComponentHealth(
@@ -188,10 +198,22 @@ def check_brain(settings: Settings) -> ComponentHealth:
             message=f"Folder vault tidak lengkap: {', '.join(status.missing_folders)}.",
             details=details,
         )
+    if settings.brain_git_versioning and not git_available():
+        return ComponentHealth(
+            name="Brain",
+            status="degraded",
+            message=(
+                f"Vault siap ({status.note_count} catatan), tetapi git tidak ditemukan: "
+                "riwayat versi nonaktif."
+            ),
+            details=details,
+        )
     return ComponentHealth(
         name="Brain",
         status="ok",
-        message=f"Vault siap ({status.note_count} catatan).",
+        message=f"Vault siap ({status.note_count} catatan, versi Git aktif)."
+        if settings.brain_git_versioning
+        else f"Vault siap ({status.note_count} catatan).",
         details=details,
     )
 

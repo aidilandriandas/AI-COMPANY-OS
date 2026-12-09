@@ -20,6 +20,7 @@ dikenal adalah `VITE_API_BASE_URL` (opsional, bukan rahasia).
 | `AUTONOMY_DEFAULT_MODE` | `supervised` | Validasi gagal |
 | `JWT_SECRET`, `ENCRYPTION_KEY` (staging/production) | ≥ 32 karakter acak | Aplikasi menolak start |
 | `AUTH_COOKIE_SECURE` (staging/production) | `true` | Aplikasi menolak start |
+| `BRAIN_REQUIRE_REVIEW_FOR_POLICY_NOTES` | `true` | Aplikasi menolak start |
 
 Rahasia acak dibuat otomatis oleh skrip setup. Untuk membuatnya manual (Windows & Linux):
 
@@ -47,22 +48,62 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `LOGIN_MAX_FAILED_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` | |
 | | `PASSWORD_MIN_LENGTH` | `12` | 8–128 |
 | | `AUTH_COOKIE_SECURE` | `false` | `true` wajib untuk HTTPS (staging/production) |
-| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `TTS_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | Phase 1 hanya `mock` |
-| | `AI_MODEL`, `AI_API_KEY`, `EMBEDDING_MODEL` | kosong | |
+| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | LLM: `mock` / `mock-alt` (MOCK), `anthropic`, `gemini`, `ollama`. Provider per karyawan diatur di halaman AI Employees. Embedding/search/image/video: hanya mock |
+| | `AI_MODEL`, `AI_API_KEY` | kosong | `AI_API_KEY` dipakai sebagai key Anthropic bila `AI_PROVIDER=anthropic` dan `ANTHROPIC_API_KEY` kosong |
+| | `ANTHROPIC_API_KEY` | kosong | Key Claude. **Rahasia, hanya `.env` backend** (disensor di log, tidak pernah ke frontend/`VITE_`) |
+| | `ANTHROPIC_BASE_URL` | kosong | Opsional (proxy/gateway); kosong = API Anthropic |
+| | `ANTHROPIC_EFFORT` | `medium` | `low`…`max`; kosong = default model |
+| | `GEMINI_API_KEY` | kosong | Key Gemini (Google AI Studio). **Rahasia, hanya `.env` backend**; `AI_API_KEY` dipakai bila `AI_PROVIDER=gemini` dan ini kosong |
+| | `GEMINI_BASE_URL` | kosong | Opsional (proxy/gateway); kosong = Gemini Developer API |
+| | `GEMINI_PRICES` | kosong | JSON `{"<model>": [input, output]}` dalam USD per 1 juta token, **diisi sendiri dari halaman harga resmi Google**. Model tanpa harga ditolak (biaya tidak pernah 0 diam-diam). Token "thinking" dihitung sebagai output |
+| | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Server Ollama lokal |
+| | `LLM_TIMEOUT_SECONDS` / `LLM_MAX_OUTPUT_TOKENS` | `120` / `16000` | Per panggilan (5–900 dtk / 256–64000 token) |
+| | `EMBEDDING_MODEL` | kosong | Untuk mock: kosong = `mock-hash-v1`. Mengganti nilai memicu re-index embedding bertahap |
 | Brain | `BRAIN_VAULT_PATH` | `./brain` | Relatif terhadap root repository |
-| | `BRAIN_GIT_VERSIONING`, `BRAIN_SYNC_WATCHER`, `BRAIN_CONTEXT_MAX_TOKENS`, `BRAIN_REQUIRE_REVIEW_FOR_POLICY_NOTES` | | Dipakai mulai Phase 3 |
+| | `BRAIN_GIT_VERSIONING` | `true` | Riwayat versi vault dengan Git (butuh `git` terpasang) |
+| | `BRAIN_SYNC_WATCHER` / `BRAIN_SYNC_INTERVAL_SECONDS` | `true` / `30` | Pindai perubahan dari Obsidian berkala (5–3600 detik) |
+| | `BRAIN_CONTEXT_MAX_TOKENS` | `8000` | Budget default Context Builder |
+| | `BRAIN_MAX_NOTE_KB` | `1024` | Ukuran maksimum satu catatan |
+| | `BRAIN_OBSIDIAN_VAULT_NAME` | kosong | Nama vault di Obsidian untuk tombol Open in Obsidian (kosong = nama folder) |
+| | `BRAIN_REQUIRE_REVIEW_FOR_POLICY_NOTES` | `true` | Terkunci |
 | Storage | `STORAGE_PATH` | `./storage` | |
 | | `STORAGE_MAX_GB` | kosong | Kuota storage aplikasi; kosong = tanpa kuota |
 | | `STORAGE_WARNING_FREE_GB` | `20` | Peringatan bila ruang disk kosong di bawah nilai ini |
-| | `FFMPEG_PATH`, `STORAGE_PROVIDER` | | FFmpeg mulai Phase 7 |
+| | `FFMPEG_PATH` | kosong | Kosong = cari `ffmpeg`/`ffprobe` di PATH. Isi path lengkap `ffmpeg(.exe)` bila tidak di PATH |
+| | `STORAGE_PROVIDER` | `local` | |
+| | `STORAGE_MAX_TEMP_GB`, `STORAGE_MAX_MISSION_GB` | kosong | Kuota temp dan per misi (versi baru ditolak `409` bila penuh) |
+| | `STORAGE_TEMP_RETENTION_HOURS` | `24` | Umur file temp sebelum dibersihkan otomatis |
+| | `STORAGE_RETENTION_DAYS` | `30` | Versi gagal/ditolak lebih tua dari ini jadi kandidat retensi (hapus tetap butuh konfirmasi) |
+| Desktop (Phase 10) | `SERVE_FRONTEND` / `FRONTEND_DIST_PATH` | `true` / `apps/web/dist` | Backend menyajikan dashboard hasil build (satu origin, dipakai aplikasi desktop) |
+| Backup (Phase 10) | `BACKUP_PATH` | `./backups` | Lokasi arsip backup |
+| | `BACKUP_INTERVAL_HOURS` / `BACKUP_KEEP` | `24` / `7` | `0` = backup terjadwal mati; simpan N terbaru |
+| | `BACKUP_PG_DOCKER_CONTAINER` | `aicos-postgres` | Dipakai bila `pg_dump` tidak ada di PATH |
+| | `HOUSEKEEPING_INTERVAL_SECONDS` | `300` | Interval pemeriksaan job terjadwal |
+| Content Factory | `TTS_PROVIDER` | `auto` | `auto` = Piper (bila `TTS_PIPER_MODEL` diisi) → eSpeak NG → MOCK; atau `piper` / `espeak` / `mock` (paksa). MOCK = nada, bukan suara, selalu berlabel |
+| | `TTS_VOICE` | `id` | Suara eSpeak NG (`id` = Bahasa Indonesia) |
+| | `TTS_WORDS_PER_MINUTE` | `150` | Kecepatan bicara eSpeak (80–260) |
+| | `TTS_PIPER_MODEL`, `TTS_PIPER_PATH` | kosong | Path model suara Piper (`.onnx`) dan executable `piper` (opsional) |
+| | `RENDER_PRESET` | `veryfast` | Preset x264 (`ultrafast` … `slow`): lebih lambat = file lebih kecil |
+| | `MEDIA_URL_TTL_SECONDS` | `900` | Umur URL media bertanda tangan (60–86400) |
 | Policy | `AUTO_UPLOAD_AFTER_APPROVAL` | `true` | Upload otomatis setelah approval |
-| | `APPROVAL_EXPIRY_DAYS` | `7` | 1–30 |
-| | `PUBLISHING_ENABLED` | `false` | |
-| | `KILL_SWITCH` | `false` | |
-| AI Office | `OFFICE_*` | lihat `.env.example` | Dipakai mulai Phase 5 |
-| Workers | `MAX_CONCURRENT_WORKERS` / `MAX_CONCURRENT_RENDER_JOBS` | `2` / `1` | |
+| | `APPROVAL_EXPIRY_DAYS` | `7` | 1–30. Bisa di-override dari Settings (lihat di bawah) |
+| | `PUBLISHING_ENABLED` | `false` | `false` menahan semua upload API (job `Ditahan`); Manual Publishing tetap bisa |
+| Publishing (Phase 8) | `PUBLISH_TICK_SECONDS` | `15` | Interval penjadwal (approval kedaluwarsa, job jatuh tempo, upload macet) |
+| | `PUBLISH_MAX_ATTEMPTS` / `PUBLISH_RETRY_BACKOFF_SECONDS` | `3` / `60` | Retry error sementara (backoff eksponensial) |
+| | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | kosong | OAuth client Google (Web application). **Rahasia, hanya `.env` backend.** Lihat [PUBLISHING.md](PUBLISHING.md) |
+| | `OAUTH_REDIRECT_BASE_URL` | `http://127.0.0.1:8000` | Basis redirect URI: `<nilai>/api/v1/publishing/oauth/youtube_shorts/callback` |
+| | `FRONTEND_BASE_URL` | `http://127.0.0.1:5173` | Tujuan kembali setelah OAuth |
+| Website & Startup (Phase 9) | `NETLIFY_AUTH_TOKEN` | kosong | Personal Access Token Netlify untuk deploy situs lewat API resmi. **Rahasia, hanya `.env` backend** (disensor di log, tidak pernah ke frontend). Kosong = deploy MOCK / manual. Lihat [WEBSITE_STARTUP.md](WEBSITE_STARTUP.md) |
+| | `NETLIFY_API_BASE` | `https://api.netlify.com/api/v1` | Basis API Netlify |
+| | `NETLIFY_DEPLOY_TIMEOUT_SECONDS` | `180` | Batas tunggu deploy sampai status `ready` |
+| | `KILL_SWITCH` | `false` | `true` = Kill Switch global ON yang **tidak bisa dimatikan dari dashboard**. Manager juga bisa menyalakan Kill Switch dari Settings tanpa restart |
+| AI Office | `OFFICE_*` | lihat `.env.example` | Phase 10: `OFFICE_DAILY_STANDUP` (standup otomatis harian), `OFFICE_MEETING_MAX_ROUNDS` |
+| Workers | `MAX_CONCURRENT_WORKERS` / `MAX_CONCURRENT_RENDER_JOBS` | `2` / `1` | `MAX_CONCURRENT_WORKERS` = concurrency worker Celery |
+| Orkestrasi | `ORCHESTRATOR_QUEUE` | `celery` | `celery` = worker terpisah (`make worker` / `start-worker.ps1`); `thread` = di dalam proses API, tanpa worker |
+| | `ORCHESTRATOR_RETRY_BACKOFF_SECONDS` | `5` | Dasar backoff eksponensial retry (0–600) |
+| | `ORCHESTRATOR_STALE_RUN_SECONDS` | `180` | Run tanpa heartbeat selama ini dianggap macet dan dipulihkan (30–86400) |
 | | `DAILY_VIDEO_TARGET` | `5` | |
-| Budget | `DAILY_BUDGET_LIMIT`, `MONTHLY_BUDGET_LIMIT` | kosong | Dipakai mulai Phase 10 |
+| Budget | `DAILY_BUDGET_LIMIT`, `MONTHLY_BUDGET_LIMIT` | kosong | Batas global (USD); juga bisa per misi/karyawan di halaman Finance |
 | Logging | `LOG_LEVEL` / `LOG_DIR` | `INFO` / `./logs` | |
 
 ## Variabel khusus skrip & tes
@@ -73,3 +114,10 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | `AICOS_E2E_USER`, `AICOS_E2E_PASSWORD` | Tes E2E Playwright |
 | `PW_CHROMIUM_PATH` | Opsional: path Chromium untuk Playwright |
 | `AICOS_BACKEND_URL` | Opsional: target proxy Vite (default `http://127.0.0.1:8000`) |
+
+## Override dari dashboard (Phase 4)
+
+`APPROVAL_EXPIRY_DAYS`, `DAILY_VIDEO_TARGET`, `MAX_CONCURRENT_WORKERS`, `MAX_CONCURRENT_RENDER_JOBS`,
+`DAILY_BUDGET_LIMIT`, `MONTHLY_BUDGET_LIMIT` dapat diubah Manager di **Settings** tanpa restart. Nilai disimpan di
+tabel `system_settings` dan mengalahkan `.env`; *Kembali ke .env* menghapus override. Variabel lain (termasuk
+semua rahasia dan nilai terkunci) hanya dari `.env`.

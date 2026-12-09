@@ -19,6 +19,7 @@ PERMISSIONS: Final[dict[str, tuple[str, bool]]] = {
     "settings:manage": ("Mengubah pengaturan sensitif & kredensial provider", True),
     "brain:read": ("Membaca Brain", False),
     "brain:write": ("Mengubah Brain (catatan terkunci, policy, playbook)", True),
+    "missions:read": ("Melihat misi, template, KPI, dan antrean keputusan", False),
     "missions:manage": ("Membuat & mengelola misi", True),
     "approval:decide": ("Approve / Reject / Request Revision konten sebelum upload", True),
     "publishing:manage": ("Mengelola akun platform & jadwal upload", True),
@@ -37,9 +38,11 @@ ROLES: Final[dict[str, tuple[str, frozenset[str]]]] = {
     ),
     "operator": (
         "Membantu operasional harian tanpa hak approval maupun pengaturan sensitif.",
-        frozenset({"dashboard:read", "system:read", "users:read", "settings:read", "brain:read"}),
+        frozenset(
+            {"dashboard:read", "system:read", "users:read", "settings:read", "brain:read", "missions:read"}
+        ),
     ),
-    "viewer": ("Hanya melihat dashboard.", frozenset({"dashboard:read"})),
+    "viewer": ("Hanya melihat dashboard.", frozenset({"dashboard:read", "missions:read"})),
 }
 
 for _role, (_desc, _perms) in ROLES.items():

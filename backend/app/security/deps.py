@@ -47,10 +47,21 @@ def get_current_user(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise _unauthorized()
     try:
-        claims = decode_access_token(settings, credentials.credentials)
-    except TokenError as exc:
-        raise _unauthorized("Sesi tidak valid atau kedaluwarsa.") from exc
+        return authenticate_token(db, settings, credentials.credentials)
+    except AuthFailed as exc:
+        raise _unauthorized(str(exc)) from exc
 
+
+class AuthFailed(Exception):
+    """Token/sesi tidak valid (dipakai juga oleh WebSocket)."""
+
+
+def authenticate_token(db: Session, settings: Settings, token: str) -> CurrentUser:
+    """Validasi access token DAN sesinya di database."""
+    try:
+        claims = decode_access_token(settings, token)
+    except TokenError as exc:
+        raise AuthFailed("Sesi tidak valid atau kedaluwarsa.") from exc
     session = db.get(UserSession, claims.session_id)
     if (
         session is None
@@ -58,10 +69,10 @@ def get_current_user(
         or session.revoked_at is not None
         or session.expires_at <= datetime.now(UTC)
     ):
-        raise _unauthorized("Sesi sudah berakhir. Silakan login kembali.")
+        raise AuthFailed("Sesi sudah berakhir. Silakan login kembali.")
     user = session.user
     if not user.is_active or user.account_type != "human":
-        raise _unauthorized("Akun tidak aktif.")
+        raise AuthFailed("Akun tidak aktif.")
     return CurrentUser(user=user, session=session, permissions=frozenset(user.permission_codes))
 
 

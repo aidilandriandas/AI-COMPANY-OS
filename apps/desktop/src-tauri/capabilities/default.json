@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Hanya splash lokal. Halaman backend (remote) sengaja TIDAK mendapat izin IPC apa pun.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

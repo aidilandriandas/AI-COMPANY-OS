@@ -21,6 +21,7 @@ from backend.app.core.config import PROJECT_ROOT, Settings, get_settings
 TEST_JWT_SECRET = "test-jwt-secret-" + "x" * 40
 MANAGER_PASSWORD = "Kopi-Pagi-2026!"
 OPERATOR_PASSWORD = "Teh-Sore-2026!"
+VIEWER_PASSWORD = "Susu-Malam-2026!"
 
 
 def _clear_caches() -> None:
@@ -68,6 +69,7 @@ def tmp_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Se
     monkeypatch.setenv("BRAIN_VAULT_PATH", str(tmp_path / "brain"))
     monkeypatch.setenv("STORAGE_PATH", str(tmp_path / "storage"))
     monkeypatch.setenv("LOG_DIR", str(tmp_path / "logs"))
+    monkeypatch.setenv("BACKUP_PATH", str(tmp_path / "backups"))
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.setenv("JWT_SECRET", TEST_JWT_SECRET)
     _clear_caches()
@@ -85,6 +87,25 @@ def db_ready(
     _clear_caches()
     engine = create_engine(test_database_url)
     with engine.begin() as conn:
+        conn.execute(text("DELETE FROM notifications"))
+        conn.execute(text("DELETE FROM oauth_states"))
+        conn.execute(text("DELETE FROM publishing_channels"))
+        conn.execute(text("DELETE FROM office_events"))
+        conn.execute(text("DELETE FROM employee_messages"))
+        conn.execute(text("DELETE FROM task_runs"))
+        conn.execute(text("DELETE FROM tasks"))
+        conn.execute(text("DELETE FROM artifacts"))
+        conn.execute(text("DELETE FROM mission_plans"))
+        conn.execute(text("DELETE FROM ai_employees"))
+        conn.execute(text("DELETE FROM departments"))
+        conn.execute(text("DELETE FROM agent_templates WHERE NOT is_builtin"))
+        conn.execute(text("DELETE FROM mission_templates WHERE NOT is_builtin"))
+        conn.execute(text("DELETE FROM action_requests"))
+        conn.execute(text("DELETE FROM autonomy_policies"))
+        conn.execute(text("DELETE FROM missions"))
+        conn.execute(text("DELETE FROM system_settings"))
+        conn.execute(text("DELETE FROM context_snapshots"))
+        conn.execute(text("DELETE FROM memory_notes"))
         conn.execute(text("DELETE FROM sessions"))
         conn.execute(text("DELETE FROM user_roles"))
         conn.execute(text("DELETE FROM users"))
@@ -143,6 +164,12 @@ def manager_token(db_client: TestClient) -> str:
 def operator_token(db_client: TestClient) -> str:
     make_user("operator1", OPERATOR_PASSWORD, ["operator"])
     return login(db_client, "operator1", OPERATOR_PASSWORD)
+
+
+@pytest.fixture()
+def viewer_token(db_client: TestClient) -> str:
+    make_user("viewer1", VIEWER_PASSWORD, ["viewer"])
+    return login(db_client, "viewer1", VIEWER_PASSWORD)
 
 
 def auth(token: str) -> dict[str, str]:

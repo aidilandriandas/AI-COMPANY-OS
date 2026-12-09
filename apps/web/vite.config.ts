@@ -13,12 +13,12 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
-    proxy: { "/api": { target: backendUrl, changeOrigin: true } },
+    proxy: { "/api": { target: backendUrl, changeOrigin: true, ws: true } },
   },
   preview: {
     host: "127.0.0.1",
     port: 4173,
-    proxy: { "/api": { target: backendUrl, changeOrigin: true } },
+    proxy: { "/api": { target: backendUrl, changeOrigin: true, ws: true } },
   },
   test: {
     environment: "jsdom",

@@ -1,14 +1,19 @@
 from __future__ import annotations
 
+import uuid
+
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 
 from backend.app.core.config import APP_VERSION, CURRENT_PHASE, Settings, get_settings
+from backend.app.database.session import get_db
 from backend.app.schemas.dashboard import DashboardSummary
 from backend.app.schemas.health import HealthReport
 from backend.app.security.deps import CurrentUser, require_permission
 from backend.app.services.dashboard import build_dashboard_summary
 from backend.app.services.health import build_health_report
+from backend.app.services.missions import get_mission
 
 router = APIRouter(prefix="/api/v1")
 
@@ -55,8 +60,12 @@ async def system_info(settings: Settings = Depends(get_settings)) -> dict[str, o
 
 
 @router.get("/dashboard/summary", response_model=DashboardSummary, tags=["dashboard"])
-async def dashboard_summary(
+def dashboard_summary(
     settings: Settings = Depends(get_settings),
     _: CurrentUser = Depends(require_permission("dashboard:read")),
+    db: Session = Depends(get_db),
+    mission_id: uuid.UUID | None = None,
 ) -> DashboardSummary:
-    return build_dashboard_summary(settings)
+    """Ringkasan semua misi, atau satu misi bila `mission_id` diisi (Mission Switcher)."""
+    mission = get_mission(db, mission_id) if mission_id else None
+    return build_dashboard_summary(db, settings, mission)

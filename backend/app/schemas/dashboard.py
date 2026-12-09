@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import uuid
+
 from pydantic import BaseModel
+
+from backend.app.schemas.mission import KillSwitchOut
 
 
 class Metric(BaseModel):
@@ -8,7 +12,7 @@ class Metric(BaseModel):
 
     key: str
     label: str
-    value: int | None
+    value: float | None
     available: bool
     available_in_phase: int | None = None
     note: str = ""
@@ -25,6 +29,33 @@ class SafetyStatus(BaseModel):
     autonomy_mode: str
 
 
+class MissionDigest(BaseModel):
+    id: uuid.UUID
+    slug: str
+    name: str
+    status: str
+    kill_switch: bool
+    kpi_total: int
+    kpi_measured: int
+    pending_requests: int
+
+
+class KpiDigest(BaseModel):
+    mission_id: uuid.UUID
+    mission_name: str
+    name: str
+    target_value: float
+    current_value: float | None
+    unit: str
+    period: str
+
+
+class DashboardScope(BaseModel):
+    mission_id: uuid.UUID | None
+    mission_name: str | None
+    mission_status: str | None
+
+
 class DashboardSummary(BaseModel):
     app: str
     environment: str
@@ -34,5 +65,10 @@ class DashboardSummary(BaseModel):
     daily_video_target: int
     max_concurrent_workers: int
     max_concurrent_render_jobs: int
+    scope: DashboardScope
     metrics: list[Metric]
+    mission_status_counts: dict[str, int]
+    missions: list[MissionDigest]
+    kpis: list[KpiDigest]
+    kill_switch: KillSwitchOut
     safety: SafetyStatus

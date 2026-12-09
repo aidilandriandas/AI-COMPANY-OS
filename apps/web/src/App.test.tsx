@@ -10,7 +10,7 @@ import type { DashboardSummary, HealthReport, Me } from "./types/api";
 
 const ALL_PERMS = [
   "approval:decide", "audit:read", "brain:read", "brain:write", "budget:manage", "dashboard:read",
-  "kill_switch:toggle", "missions:manage", "publishing:manage", "settings:manage", "settings:read",
+  "kill_switch:toggle", "missions:manage", "missions:read", "publishing:manage", "settings:manage", "settings:read",
   "system:read", "users:manage", "users:read",
 ];
 
@@ -36,10 +36,17 @@ const health: HealthReport = {
 const summary: DashboardSummary = {
   app: "AI_COMPANY_OS", environment: "test", phase: 2, language: "id", timezone: "Asia/Makassar",
   daily_video_target: 5, max_concurrent_workers: 2, max_concurrent_render_jobs: 1,
+  scope: { mission_id: null, mission_name: null, mission_status: null },
   metrics: [
-    { key: "missions", label: "Total Missions", value: null, available: false, available_in_phase: 4, note: "" },
-    { key: "approval_queue", label: "Approval Queue", value: null, available: false, available_in_phase: 8, note: "" },
+    { key: "missions", label: "Misi Aktif", value: 2, available: true, available_in_phase: null, note: "" },
+    { key: "approval_queue", label: "Menunggu Keputusan", value: 0, available: true, available_in_phase: null, note: "" },
+    { key: "cost_today", label: "Biaya Hari Ini (USD)", value: 0, available: true, available_in_phase: null, note: "" },
+    { key: "future", label: "Fitur Mendatang", value: null, available: false, available_in_phase: 11, note: "" },
   ],
+  mission_status_counts: { draft: 1, planning: 0, waiting_approval: 0, running: 1, paused: 0, completed: 0, archived: 0 },
+  missions: [],
+  kpis: [],
+  kill_switch: { active: false, env_forced: false, reason: "", changed_at: null, changed_by: null, stopped_levels: ["R2", "R3", "R4", "R5"] },
   safety: {
     manager_review_required: true, manager_review_locked: true, allow_unapproved_publish: false,
     publishing_enabled: false, auto_upload_after_approval: true, approval_expiry_days: 7,
@@ -64,6 +71,9 @@ function mockBackend(routes: Record<string, Handler>) {
 }
 
 const dashboardRoutes: Record<string, Handler> = {
+  "GET /api/v1/kill-switch": () => json(200, summary.kill_switch),
+  "GET /api/v1/missions": () => json(200, []),
+  "GET /api/v1/action-requests": () => json(200, []),
   "GET /api/v1/health": () => json(200, health),
   "GET /api/v1/dashboard/summary": () => json(200, summary),
 };
@@ -101,10 +111,14 @@ describe("Autentikasi & dashboard", () => {
 
     await waitFor(() => expect(screen.getByTestId("status-ai_provider-badge")).toHaveTextContent("MOCK"));
     expect(screen.getByTestId("safety-review")).toHaveTextContent("AKTIF (terkunci)");
-    expect(screen.getByTestId("metric-approval_queue")).toHaveTextContent("Tersedia di Phase 8");
+    expect(screen.getByTestId("metric-approval_queue")).toHaveTextContent("0");
+    expect(screen.getByTestId("metric-cost_today")).toHaveTextContent("0");
+    expect(screen.getByTestId("metric-future")).toHaveTextContent("Tersedia di Phase 11");
+    expect(screen.getByTestId("status-count-running")).toHaveTextContent("1");
+    expect(screen.getByTestId("dashboard-scope")).toHaveTextContent("Semua Misi");
     expect(screen.getByTestId("user-menu")).toHaveTextContent("Boss");
 
-    const dashboardCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/dashboard/summary"));
+    const dashboardCall = fetchMock.mock.calls.find(([url]) => String(url).includes("/dashboard/summary"));
     expect((dashboardCall?.[1]?.headers as Record<string, string>).Authorization).toBe("Bearer tok-1");
     // Token hanya di memori, tidak di localStorage
     expect(JSON.stringify(window.localStorage)).not.toContain("tok-1");
@@ -158,13 +172,24 @@ describe("Autentikasi & dashboard", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("tidak memiliki izin");
   });
 
-  it("menu fase berikutnya nonaktif, menu Phase 2 aktif untuk manager", async () => {
+  it("semua menu sudah dibangun (Phase 10): tidak ada menu terkunci untuk manager", async () => {
     useAuthStore.setState({ accessToken: "t", user: manager, status: "authenticated" });
     mockBackend(dashboardRoutes);
     renderAt("/");
     await screen.findByTestId("metric-missions");
-    expect(screen.getByTestId("nav-office")).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByTestId("nav-office")).toHaveTextContent("Phase 5");
+    expect(screen.getByTestId("nav-integrations").tagName).toBe("A");
+    expect(screen.getByTestId("nav-monitoring").tagName).toBe("A");
+    expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(0);
+    expect(screen.getByTestId("nav-approval").tagName).toBe("A");
+    expect(screen.getByTestId("nav-publishing").tagName).toBe("A");
+    expect(screen.getByTestId("nav-studio").tagName).toBe("A");
+    expect(screen.getByTestId("nav-finance").tagName).toBe("A");
+    expect(screen.getByTestId("nav-analytics").tagName).toBe("A");
+    expect(screen.getByTestId("nav-library").tagName).toBe("A");
+    expect(screen.getByTestId("nav-production").tagName).toBe("A");
+    expect(screen.getByTestId("nav-workflow").tagName).toBe("A");
+    expect(screen.getByTestId("nav-office").tagName).toBe("A");
+    expect(screen.getByTestId("nav-employees").tagName).toBe("A");
     expect(screen.getByTestId("nav-audit").tagName).toBe("A");
     expect(screen.getByTestId("nav-dashboard")).toHaveAttribute("aria-current", "page");
   });

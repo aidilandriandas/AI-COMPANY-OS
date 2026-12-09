@@ -4,3 +4,44 @@ html {
   font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
   color-scheme: dark;
 }
+
+/* ---- Brain Explorer: tampilan Markdown & wikilink ---- */
+.wikilink {
+  color: var(--color-indigo-300);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-indigo-300) 40%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+  text-align: left;
+}
+.wikilink:hover {
+  color: var(--color-indigo-200);
+}
+.wikilink-missing {
+  color: var(--color-slate-400);
+  text-decoration-style: dashed;
+}
+.brain-markdown {
+  color: var(--color-slate-300);
+  font-size: 0.925rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.brain-markdown > * + * {
+  margin-top: 0.75rem;
+}
+.brain-markdown h1 { font-size: 1.5rem; font-weight: 600; color: var(--color-slate-100); }
+.brain-markdown h2 { font-size: 1.25rem; font-weight: 600; color: var(--color-slate-100); margin-top: 1.25rem; }
+.brain-markdown h3 { font-size: 1.075rem; font-weight: 600; color: var(--color-slate-200); margin-top: 1rem; }
+.brain-markdown ul { list-style: disc; padding-left: 1.4rem; }
+.brain-markdown ol { list-style: decimal; padding-left: 1.4rem; }
+.brain-markdown li + li { margin-top: 0.2rem; }
+.brain-markdown a { color: var(--color-sky-300); text-decoration: underline; }
+.brain-markdown code { background: var(--color-slate-800); border-radius: 0.25rem; padding: 0.05rem 0.3rem; font-size: 0.85em; }
+.brain-markdown pre { background: var(--color-slate-950); border: 1px solid var(--color-slate-800); border-radius: 0.5rem; padding: 0.75rem; overflow-x: auto; }
+.brain-markdown pre code { background: none; padding: 0; }
+.brain-markdown blockquote { border-left: 3px solid var(--color-slate-700); padding-left: 0.75rem; color: var(--color-slate-400); }
+.brain-markdown table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+.brain-markdown th, .brain-markdown td { border: 1px solid var(--color-slate-800); padding: 0.35rem 0.5rem; text-align: left; }
+.brain-markdown hr { border-color: var(--color-slate-800); }
+.brain-markdown input[type="checkbox"] { margin-right: 0.4rem; }

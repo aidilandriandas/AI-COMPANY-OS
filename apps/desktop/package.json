@@ -1,0 +1,15 @@
+{
+  "name": "aicos-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "AI Company OS — jendela desktop (Tauri 2) untuk backend AI Company OS",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon icons-src/app-icon.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.0"
+  }
+}
