@@ -5,7 +5,7 @@ startup, website + promosi, dll.), memiliki **Brain** (otak permanen kompatibel 
 (kantor virtual), dan **Human Manager** yang memegang kendali penuh. Setiap upload **wajib direview dan
 di-approve Manager** — aturan ini terkunci.
 
-> **Status: Phase 7 — Content Factory + Content & Asset Library selesai** (menunggu persetujuan untuk Phase 8).
+> **Status: Phase 8 — Approval Center & Publishing selesai** (menunggu persetujuan untuk Phase 9).
 > Yang sudah berjalan: backend FastAPI, dashboard React, PostgreSQL 16 + pgvector, Redis 7, health check,
 > logging dengan penyensoran rahasia, login Manager, JWT + sesi, RBAC, audit log append-only, dan
 > **Brain**: vault Markdown kompatibel Obsidian dengan riwayat versi Git, indeks & pencarian (keyword + semantik),
@@ -17,9 +17,18 @@ di-approve Manager** — aturan ini terkunci.
 > **AI Office v2**, **Production Monitor**, **Workflow Studio**, **Talk to Employee**; dan **Content Factory**:
 > tim AI memproduksi video pendek 9:16 sendiri — cek fakta, naskah, **suara lokal (eSpeak NG/Piper)**, visual orisinal,
 > subtitle, **render FFmpeg** MP4 1080×1920, QC berbobot, metadata per platform — yang bisa ditonton & diunduh di
-> **Content & Asset Library** (naskah & metadata masih template MOCK, belum ada upload).
+> **Content & Asset Library** (naskah & metadata masih template MOCK); dan **Approval & Publishing**: Review Package
+> di **Approval Center** (tonton, tanda waktu, checklist wajib, edit metadata, Setujui/Revisi/Tolak — approval terikat
+> SHA-256 video + hash metadata, kedaluwarsa), **Publishing Center** (jadwal, batas harian, jendela waktu, OAuth YouTube
+> resmi, Manual Publishing Mode, adapter MOCK untuk uji), validasi ulang sebelum upload, notifikasi.
 > Berjalan di **Windows dan Linux**. Fitur lain dibangun bertahap (lihat
 > [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)).
+
+| Approval Center | Publishing Center |
+|---|---|
+| ![Approval](docs/images/phase8-approval.png) | ![Publishing](docs/images/phase8-publishing.png) |
+
+Approval & Publishing: [docs/PUBLISHING.md](docs/PUBLISHING.md).
 
 | Content & Asset Library | Pemutar video + progres tim produksi |
 |---|---|

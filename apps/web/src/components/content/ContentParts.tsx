@@ -5,6 +5,9 @@ import type { ContentStatus } from "../../types/api";
 export const CONTENT_STATUS_LABELS: Record<ContentStatus, string> = {
   producing: "Diproduksi",
   ready_for_review: "Siap review",
+  approved: "Disetujui",
+  published: "Terpublikasi",
+  rejected: "Ditolak",
   qc_failed: "QC gagal",
   failed: "Gagal",
   cancelled: "Dibatalkan",
@@ -14,6 +17,9 @@ export const CONTENT_STATUS_LABELS: Record<ContentStatus, string> = {
 const STATUS_TONE: Record<ContentStatus, string> = {
   producing: "border-sky-500/50 text-sky-300",
   ready_for_review: "border-emerald-500/50 text-emerald-300",
+  approved: "border-indigo-500/50 text-indigo-300",
+  published: "border-violet-500/50 text-violet-300",
+  rejected: "border-rose-500/50 text-rose-300",
   qc_failed: "border-rose-500/50 text-rose-300",
   failed: "border-rose-500/50 text-rose-300",
   cancelled: "border-slate-600 text-slate-400",

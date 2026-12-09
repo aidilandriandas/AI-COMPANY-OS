@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import {
   CONTENT_STATUS_LABELS,
   ContentStatusBadge,
@@ -20,7 +21,7 @@ import { useMissionStore } from "../stores/missionStore";
 import type { ContentDetail, ContentFactInput, ContentStatus, ContentSummary, ContentTools } from "../types/api";
 
 type Filter = "all" | ContentStatus;
-const FILTERS: Filter[] = ["all", "producing", "ready_for_review", "qc_failed", "failed", "archived"];
+const FILTERS: Filter[] = ["all", "producing", "ready_for_review", "approved", "published", "rejected", "qc_failed", "failed", "archived"];
 const EMPTY_FACT: ContentFactInput = { claim: "", source_url: "", source_title: "", important: true };
 
 // ---------------------------------------------------------------------------- tools
@@ -182,7 +183,7 @@ function CreateForm({ onCreated, onCancel }: { onCreated: (d: ContentDetail) => 
         </div>
         <p className="text-xs text-slate-500">
           Tim AI menjalankan 9 tahap: riset → cek fakta → naskah → suara → visual → subtitle → render FFmpeg → QC → metadata. Video
-          disimpan di <code>storage/videos/&lt;misi&gt;/&lt;judul&gt;/v1/</code>. Tidak ada upload — itu menunggu approval Manager (Phase 8).
+          disimpan di <code>storage/videos/&lt;misi&gt;/&lt;judul&gt;/v1/</code>. Upload hanya terjadi setelah Manager menyetujui di Approval Center.
         </p>
       </form>
     </Card>
@@ -191,7 +192,7 @@ function CreateForm({ onCreated, onCancel }: { onCreated: (d: ContentDetail) => 
 
 // ---------------------------------------------------------------------------- detail
 
-type Tab = "progress" | "script" | "facts" | "qc" | "assets" | "metadata" | "versions";
+export type Tab = "progress" | "script" | "facts" | "qc" | "assets" | "metadata" | "versions";
 const TABS: Record<Tab, string> = {
   progress: "Progres",
   script: "Naskah",
@@ -319,8 +320,25 @@ function DetailPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
             <div className="space-y-3">
               <Player item={item} />
               {item.status === "ready_for_review" && (
-                <Alert tone="success">Lolos QC. Menunggu review & approval Manager di Approval Center (Phase 8) — belum ada upload.</Alert>
+                <Alert tone="success">
+                  Lolos QC. Menunggu review & approval Manager —{" "}
+                  <Link to="/approvals" className="underline" data-testid="open-approval">
+                    buka Approval Center
+                  </Link>
+                  . Belum ada upload.
+                </Alert>
               )}
+              {item.status === "approved" && (
+                <Alert tone="info">
+                  Disetujui Manager. Lihat jadwal & status upload di{" "}
+                  <Link to="/publishing" className="underline">
+                    Publishing Center
+                  </Link>
+                  .
+                </Alert>
+              )}
+              {item.status === "published" && <Alert tone="success">Sudah dipublikasikan (lihat Publishing Center untuk tautan per platform).</Alert>}
+              {item.status === "rejected" && <Alert>Ditolak Manager. Alasan dicatat di Brain 05-learnings/content-rejections/.</Alert>}
               {item.status === "qc_failed" && (
                 <Alert>QC gagal — tidak masuk antrean review. Perbaiki brief lalu produksi ulang.</Alert>
               )}
@@ -369,7 +387,7 @@ function DetailPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
   );
 }
 
-function TabBody({ tab, item, onVersion }: { tab: Tab; item: ContentDetail; onVersion: (v: number) => void }) {
+export function TabBody({ tab, item, onVersion }: { tab: Tab; item: ContentDetail; onVersion: (v: number) => void }) {
   if (tab === "progress") {
     return (
       <ol className="space-y-1.5 text-sm" data-testid="content-stages">
@@ -540,7 +558,7 @@ function TabBody({ tab, item, onVersion }: { tab: Tab; item: ContentDetail; onVe
     return (
       <div className="space-y-2 text-sm" data-testid="content-metadata">
         <p className="text-xs text-slate-500">
-          <MockTag /> Metadata dari MOCK SEO writer · hash <code>{item.platform_metadata.hash?.slice(0, 16)}…</code> (dipakai approval terikat hash di Phase 8)
+          <MockTag /> Metadata dari MOCK SEO writer · hash <code>{item.platform_metadata.hash?.slice(0, 16)}…</code> (approval terikat ke hash ini; edit metadata dilakukan di Approval Center)
         </p>
         {Object.entries(platforms).map(([key, p]) => (
           <div key={key} className="rounded border border-slate-800 p-2">

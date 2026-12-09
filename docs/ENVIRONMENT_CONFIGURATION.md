@@ -71,7 +71,12 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `MEDIA_URL_TTL_SECONDS` | `900` | Umur URL media bertanda tangan (60–86400) |
 | Policy | `AUTO_UPLOAD_AFTER_APPROVAL` | `true` | Upload otomatis setelah approval |
 | | `APPROVAL_EXPIRY_DAYS` | `7` | 1–30. Bisa di-override dari Settings (lihat di bawah) |
-| | `PUBLISHING_ENABLED` | `false` | |
+| | `PUBLISHING_ENABLED` | `false` | `false` menahan semua upload API (job `Ditahan`); Manual Publishing tetap bisa |
+| Publishing (Phase 8) | `PUBLISH_TICK_SECONDS` | `15` | Interval penjadwal (approval kedaluwarsa, job jatuh tempo, upload macet) |
+| | `PUBLISH_MAX_ATTEMPTS` / `PUBLISH_RETRY_BACKOFF_SECONDS` | `3` / `60` | Retry error sementara (backoff eksponensial) |
+| | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | kosong | OAuth client Google (Web application). **Rahasia, hanya `.env` backend.** Lihat [PUBLISHING.md](PUBLISHING.md) |
+| | `OAUTH_REDIRECT_BASE_URL` | `http://127.0.0.1:8000` | Basis redirect URI: `<nilai>/api/v1/publishing/oauth/youtube_shorts/callback` |
+| | `FRONTEND_BASE_URL` | `http://127.0.0.1:5173` | Tujuan kembali setelah OAuth |
 | | `KILL_SWITCH` | `false` | `true` = Kill Switch global ON yang **tidak bisa dimatikan dari dashboard**. Manager juga bisa menyalakan Kill Switch dari Settings tanpa restart |
 | AI Office | `OFFICE_*` | lihat `.env.example` | Dipakai mulai Phase 5 |
 | Workers | `MAX_CONCURRENT_WORKERS` / `MAX_CONCURRENT_RENDER_JOBS` | `2` / `1` | `MAX_CONCURRENT_WORKERS` = concurrency worker Celery |

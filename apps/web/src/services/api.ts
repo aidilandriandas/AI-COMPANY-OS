@@ -58,6 +58,17 @@ import type {
   ContentSummary,
   ContentTools,
   MediaUrl,
+  ApproveInput,
+  ChannelUpdateInput,
+  ManualPackage,
+  MetadataEditInput,
+  NotificationList,
+  PublishJob,
+  PublishingChannel,
+  PublishingStatus,
+  ReviewBrief,
+  ReviewMark,
+  ReviewPackage,
 } from "../types/api";
 
 // Hanya URL publik backend. Rahasia TIDAK PERNAH disimpan di frontend.
@@ -369,6 +380,47 @@ export const api = {
       const result = await request<MediaUrl>(`/api/v1/content/assets/${assetId}/url?${queryString({ download: download || undefined })}`);
       return { ...result, url: `${API_BASE}${result.url}` };
     },
+  },
+
+  approvals: {
+    list: (params: { status?: string; mission_id?: string | null } = {}) =>
+      request<ReviewBrief[]>(`/api/v1/approvals?${queryString({ status: params.status ?? "pending_review", mission_id: params.mission_id })}`),
+    get: (id: string) => request<ReviewPackage>(`/api/v1/approvals/${id}`),
+    checklist: () => request<string[]>("/api/v1/approvals/checklist"),
+    saveChecklist: (items: string[]) => request<string[]>("/api/v1/approvals/checklist", { method: "PUT", body: { items } }),
+    approve: (id: string, body: ApproveInput) =>
+      request<ReviewPackage>(`/api/v1/approvals/${id}/approve`, { method: "POST", body }),
+    revision: (id: string, note: string, marks: ReviewMark[]) =>
+      request<ReviewBrief>(`/api/v1/approvals/${id}/revision`, { method: "POST", body: { note, marks } }),
+    reject: (id: string, reason: string) =>
+      request<ReviewBrief>(`/api/v1/approvals/${id}/reject`, { method: "POST", body: { reason } }),
+    editMetadata: (id: string, body: MetadataEditInput) =>
+      request<ReviewPackage>(`/api/v1/approvals/${id}/metadata`, { method: "POST", body }),
+  },
+
+  publishing: {
+    status: () => request<PublishingStatus>("/api/v1/publishing/status"),
+    jobs: (params: { status?: string; platform?: string; mission_id?: string | null } = {}) =>
+      request<PublishJob[]>(`/api/v1/publishing/jobs?${queryString(params)}`),
+    manualPackage: (jobId: string) => request<ManualPackage>(`/api/v1/publishing/jobs/${jobId}/package`),
+    cancel: (jobId: string) => request<PublishJob>(`/api/v1/publishing/jobs/${jobId}/cancel`, { method: "POST" }),
+    retry: (jobId: string) => request<PublishJob>(`/api/v1/publishing/jobs/${jobId}/retry`, { method: "POST" }),
+    markPublished: (jobId: string, url: string) =>
+      request<PublishJob>(`/api/v1/publishing/jobs/${jobId}/mark-published`, { method: "POST", body: { url } }),
+    updateChannel: (platform: string, body: ChannelUpdateInput) =>
+      request<PublishingChannel>(`/api/v1/publishing/channels/${platform}`, { method: "PUT", body }),
+    connect: (platform: string, adapter: "mock" | "youtube") =>
+      request<{ channel: PublishingChannel | null; authorization_url: string | null }>(
+        `/api/v1/publishing/channels/${platform}/connect`,
+        { method: "POST", body: { adapter } },
+      ),
+    disconnect: (platform: string) =>
+      request<PublishingChannel>(`/api/v1/publishing/channels/${platform}/disconnect`, { method: "POST" }),
+  },
+
+  notifications: {
+    list: () => request<NotificationList>("/api/v1/notifications"),
+    markRead: (ids: string[] = []) => request<{ marked: number }>("/api/v1/notifications/read", { method: "POST", body: { ids } }),
   },
 
   workflow: {

@@ -582,7 +582,14 @@ class _StepRunner:
 
 
 def _claim(db: Session, settings: Settings, run_id: uuid.UUID) -> TaskRun | None:
-    run = db.scalar(select(TaskRun).where(TaskRun.id == run_id).with_for_update(skip_locked=True, of=TaskRun))
+    # FOR NO KEY UPDATE (key_share=True), bukan FOR UPDATE: transaksi pembuat run masih memegang kunci
+    # FOR KEY SHARE dari FK `office_events.run_id` (event handoff) sesaat setelah run diantrekan. FOR UPDATE
+    # SKIP LOCKED akan melewati run itu sehingga tertinggal `queued` selamanya; NO KEY UPDATE tidak bentrok.
+    run = db.scalar(
+        select(TaskRun)
+        .where(TaskRun.id == run_id)
+        .with_for_update(skip_locked=True, of=TaskRun, key_share=True)
+    )
     if run is None:
         return None
     stale_before = _now() - timedelta(seconds=settings.orchestrator_stale_run_seconds)

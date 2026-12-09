@@ -130,6 +130,12 @@ Daftar semua perintah:
 make help
 ```
 
+**Approval & Publishing (Phase 8):** video lulus QC masuk **Approval Center**. Upload otomatis dimatikan secara bawaan
+(`PUBLISHING_ENABLED=false`) — Manual Publishing tetap bisa dipakai. Untuk mencoba alur upload tanpa akun sungguhan:
+Publishing Center → **Hubungkan akun MOCK (uji)** → Mode **API otomatis**, lalu `PUBLISHING_ENABLED=true` di `.env`
+dan restart backend + worker. YouTube sungguhan: ikuti [PUBLISHING.md](PUBLISHING.md) (OAuth Google). Setelah
+`git pull`, jalankan `uv sync` dan `uv run alembic upgrade head` (migrasi `0008`, dependency `cryptography`).
+
 ## 4. Membuka Brain di Obsidian
 
 Obsidian → **Open folder as vault** → pilih folder `brain` di dalam repository.

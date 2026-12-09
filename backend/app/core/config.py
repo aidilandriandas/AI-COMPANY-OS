@@ -16,8 +16,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-APP_VERSION = "0.7.0"
-CURRENT_PHASE = 7
+APP_VERSION = "0.8.0"
+CURRENT_PHASE = 8
 
 INSECURE_SECRET_VALUES = {"", "change-me", "changeme", "secret", "dev-secret"}
 
@@ -110,6 +110,19 @@ class Settings(BaseSettings):
     approval_expiry_days: int = Field(default=7, ge=1, le=30)
     publishing_enabled: bool = False
     kill_switch: bool = False
+
+    # --- Publishing (Phase 8) ---
+    #: interval penjadwal upload (cek jadwal jatuh tempo, approval kedaluwarsa, upload macet)
+    publish_tick_seconds: int = Field(default=15, ge=5, le=600)
+    publish_max_attempts: int = Field(default=3, ge=1, le=10)
+    publish_retry_backoff_seconds: int = Field(default=60, ge=0, le=3600)
+    #: OAuth YouTube (Google Cloud Console → OAuth client "Web application"); rahasia hanya di backend
+    youtube_client_id: str = ""
+    youtube_client_secret: SecretStr = SecretStr("")
+    #: alamat backend untuk redirect OAuth (<OAUTH_REDIRECT_BASE_URL>/api/v1/publishing/oauth/...)
+    oauth_redirect_base_url: str = "http://127.0.0.1:8000"
+    #: alamat dashboard untuk kembali setelah OAuth selesai
+    frontend_base_url: str = "http://127.0.0.1:5173"
 
     # --- AI Office ---
     office_enabled: bool = True
@@ -209,6 +222,7 @@ class Settings(BaseSettings):
             self.jwt_secret.get_secret_value(),
             self.encryption_key.get_secret_value(),
             self.ai_api_key.get_secret_value(),
+            self.youtube_client_secret.get_secret_value(),
         ]
         return [v for v in values if len(v) >= 6]
 

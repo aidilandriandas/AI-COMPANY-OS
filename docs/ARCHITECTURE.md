@@ -137,6 +137,24 @@ Manager ─▶ POST /missions/{id}/content ─▶ artifacts + artifact_versions 
 | UI | `pages/LibraryPage.tsx`, `components/content/ContentParts.tsx` |
 | Font (DejaVu, lisensi bebas) | `assets/fonts/` |
 
+## Yang dibangun di Phase 8
+
+```
+QC lulus ─▶ publishing.open_review ─▶ approvals (pending_review) + metadata_revisions r1 ─▶ notifications
+Approval Center ─▶ POST /approvals/{id}/approve ─▶ binding_problem() (hash file & metadata) ─▶ approvals (approved)
+                                                 ─▶ publish_jobs per platform (api | manual, idempotency_key)
+_publish_loop (API) ─▶ tick(): backfill · expire · recover · dispatch_due ─▶ Celery aicos.publish_job
+worker ─▶ _claim (NO KEY UPDATE SKIP LOCKED) ─▶ validate_before_upload ─▶ adapter (youtube | mock) ─▶ published
+```
+
+| Komponen | Lokasi |
+|---|---|
+| Adapter platform (YouTube OAuth & upload, MOCK) | `integrations/publishing/` |
+| Enkripsi token | `backend/app/security/crypto.py` |
+| Service review, approval, jadwal, eksekusi, notifikasi | `backend/app/services/publishing.py` |
+| API | `backend/app/api/publishing_routes.py` |
+| UI | `pages/ApprovalCenterPage.tsx`, `pages/PublishingCenterPage.tsx`, `components/notifications/NotificationBell.tsx` |
+
 ## Keputusan arsitektur (ADR singkat)
 
 1. **Backend dijalankan dari root repository** (`uvicorn backend.app.main:app`) agar paket `backend`,
@@ -230,3 +248,17 @@ Manager ─▶ POST /missions/{id}/content ─▶ artifacts + artifact_versions 
 46. **Kode media di `integrations/media/` (adapter alat eksternal: FFmpeg, TTS, Pillow) + `ai_engine/content/` (logika
     murni)**, bukan di `media_engine/` dari kerangka MASTER_PROMPT: mengikuti pola fase sebelumnya (adapter provider di
     `integrations/`), sehingga mengganti TTS/renderer cukup menambah adapter. Folder kosong `media_engine/` tidak dipakai.
+47. **Approval terikat isi, bukan hanya ID**: approval menyimpan SHA-256 file video dan hash metadata per platform;
+    worker menghitung ulang hash file tepat sebelum upload. File/metadata berubah → approval `invalidated` dan review
+    baru dibuat. Mengedit metadata membuat revisi baru, sehingga yang disetujui selalu yang terakhir dilihat Manager.
+48. **Job per platform + `idempotency_key`** (hash approval+platform+video) dan klaim `SKIP LOCKED`: retry, restart worker,
+    atau dua worker tidak pernah menghasilkan unggahan ganda. Upload macet ditandai gagal (tidak diulang otomatis)
+    karena status di platform tidak pasti.
+49. **Hanya API resmi; platform tanpa akses API = Manual Publishing Mode** (paket unduh + teks siap salin), bukan
+    otomasi browser — sesuai aturan platform dan MASTER_PROMPT.
+50. **Token OAuth dienkripsi Fernet dengan kunci HKDF dari `ENCRYPTION_KEY`** (library `cryptography`): tidak ada kunci
+    baru untuk dikelola; OAuth memakai PKCE + `state` sekali pakai yang disimpan sebagai hash.
+51. **Penjadwal publishing di proses API (asyncio loop), eksekusi di worker Celery**: cukup untuk satu instance; untuk
+    multi-instance penjadwal perlu dipindah ke Celery beat dengan kunci terdistribusi (Phase 10).
+52. **Klaim baris memakai `FOR NO KEY UPDATE SKIP LOCKED`**: event yang menulis FK ke baris yang sama memegang kunci
+    `FOR KEY SHARE`; `FOR UPDATE` akan bentrok dan `SKIP LOCKED` melewati run/job yang baru dibuat.

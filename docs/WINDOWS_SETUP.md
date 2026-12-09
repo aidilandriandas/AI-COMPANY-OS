@@ -91,6 +91,13 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\start-frontend.ps1
 
 Saat backend pertama kali berjalan, folder `brain\` (vault Brain) dan `storage\` dibuat otomatis.
 
+**Approval & Publishing (Phase 8):** video lulus QC masuk **Approval Center**. Upload otomatis dimatikan secara bawaan
+(`PUBLISHING_ENABLED=false`) — Manual Publishing tetap bisa dipakai. Untuk mencoba alur upload tanpa akun sungguhan:
+Publishing Center → **Hubungkan akun MOCK (uji)** → Mode **API otomatis**, lalu `PUBLISHING_ENABLED=true` di `.env`
+dan restart backend + worker. YouTube sungguhan: ikuti [PUBLISHING.md](PUBLISHING.md) (OAuth Google). Setelah
+`git pull`, jalankan ulang setup (atau `uv sync` + `uv run alembic upgrade head`) agar migrasi `0008` dan dependency
+`cryptography` terpasang.
+
 ## 4. Membuka Brain di Obsidian
 
 1. Buka Obsidian → **Open folder as vault**.

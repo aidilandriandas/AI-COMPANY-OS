@@ -1,4 +1,4 @@
-"""Worker Celery untuk runtime agent (Phase 6).
+"""Worker Celery untuk runtime agent (Phase 6) dan upload setelah approval (Phase 8).
 
 Jalankan (dari root proyek):
     uv run celery -A workers.celery_app worker --loglevel=INFO
@@ -44,6 +44,14 @@ def run_task(run_id: str) -> str:
     from backend.app.services.orchestration import execute_run
 
     return execute_run(uuid.UUID(run_id))
+
+
+@app.task(name="aicos.publish_job")
+def publish_job(job_id: str) -> str:
+    """Upload satu job (Phase 8). Validasi approval/hash/Kill Switch dilakukan ulang di dalam."""
+    from backend.app.services.publishing import execute_job
+
+    return execute_job(uuid.UUID(job_id))
 
 
 @worker_ready.connect

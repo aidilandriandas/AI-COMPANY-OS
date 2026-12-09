@@ -853,7 +853,16 @@ export interface WorkflowView {
 
 // ---------------------------------------------------------------------------- Phase 7: Content Factory
 
-export type ContentStatus = "producing" | "qc_failed" | "ready_for_review" | "failed" | "cancelled" | "archived";
+export type ContentStatus =
+  | "producing"
+  | "qc_failed"
+  | "ready_for_review"
+  | "approved"
+  | "published"
+  | "rejected"
+  | "failed"
+  | "cancelled"
+  | "archived";
 
 export interface ContentVersionBrief {
   version: number;
@@ -1029,4 +1038,225 @@ export interface ContentTools {
   storage_videos_bytes: number;
   storage_videos_path: string;
   platforms: Record<string, string>;
+}
+
+// ---------------------------------------------------------------------------- Phase 8: Approval & Publishing
+
+export type ReviewStatus =
+  | "pending_review"
+  | "approved"
+  | "revision_requested"
+  | "rejected"
+  | "expired"
+  | "invalidated"
+  | "superseded";
+
+export interface ReviewMark {
+  at: number;
+  note: string;
+}
+
+export interface ReviewBrief {
+  id: string;
+  status: ReviewStatus;
+  artifact_id: string;
+  artifact_title: string;
+  mission_id: string;
+  mission_name: string;
+  version: number;
+  qc_score: number | null;
+  duration_seconds: number | null;
+  thumbnail_asset_id: string | null;
+  platforms: string[];
+  approved_platforms: string[];
+  video_sha256: string;
+  metadata_hash: string;
+  note: string;
+  marks: ReviewMark[];
+  decided_by_label: string;
+  decided_at: string | null;
+  expires_at: string | null;
+  invalid_reason: string;
+  created_at: string;
+}
+
+export interface PlanItem {
+  platform: string;
+  label: string;
+  mode: "api" | "manual";
+  adapter: string;
+  mock: boolean;
+  account_label: string;
+  proposed_at: string | null;
+  window: string;
+  daily_limit: number;
+  reason: string;
+  hash: string;
+}
+
+export interface MetadataRevision {
+  revision: number;
+  metadata_hash: string;
+  edited_by_label: string;
+  by_manager: boolean;
+  note: string;
+  created_at: string;
+}
+
+export type JobStatus = "scheduled" | "queued" | "uploading" | "published" | "manual_ready" | "failed" | "blocked" | "cancelled";
+export type JobAction = "cancel" | "retry" | "package" | "mark_published";
+
+export interface PublishJob {
+  id: string;
+  approval_id: string;
+  artifact_id: string;
+  artifact_title: string;
+  mission_id: string;
+  version: number;
+  platform: string;
+  platform_label: string;
+  mode: "api" | "manual";
+  adapter: string;
+  status: JobStatus;
+  scheduled_at: string;
+  started_at: string | null;
+  published_at: string | null;
+  attempts: number;
+  max_attempts: number;
+  external_id: string;
+  external_url: string;
+  is_mock: boolean;
+  last_error: string;
+  video_sha256: string;
+  metadata_hash: string;
+  requested_by_label: string;
+  expires_at: string | null;
+  actions: JobAction[];
+}
+
+export interface VersionDiff {
+  previous_version: number;
+  revision_note: string;
+  qc_before: number | null;
+  qc_after: number | null;
+  duration_before: number | null;
+  duration_after: number | null;
+  video_changed: boolean;
+  scenes: { index: number; before: string; after: string }[];
+  metadata_changes: { platform: string; field: string }[];
+}
+
+export interface ReviewPackage {
+  review: ReviewBrief;
+  content: ContentDetail;
+  subtitles_srt: string;
+  plan: PlanItem[];
+  cost: { total: number; currency: string; runs: number; providers: string[]; voice: string; note: string };
+  diff: VersionDiff | null;
+  metadata_revisions: MetadataRevision[];
+  history: ReviewBrief[];
+  jobs: PublishJob[];
+  checklist: string[];
+  integrity: { ok: boolean; problem: string; video_sha256: string; metadata_hash: string };
+  expiry_days: number;
+  publishing_enabled: boolean;
+  auto_upload_after_approval: boolean;
+  kill_switch_active: boolean;
+  queue_position: number;
+  queue_total: number;
+  next_review_id: string | null;
+  previous_review_id: string | null;
+}
+
+export interface ApproveInput {
+  platforms: string[];
+  checklist: string[];
+  schedule_mode: "now" | "schedule";
+  schedule_at: string | null;
+  note: string;
+}
+
+export interface MetadataEditInput {
+  platform: string;
+  title?: string | null;
+  caption?: string | null;
+  hashtags?: string[] | null;
+  note?: string;
+}
+
+export interface PublishingChannel {
+  platform: string;
+  label: string;
+  mode: "manual" | "api";
+  adapter: string;
+  connected: boolean;
+  mock: boolean;
+  account_label: string;
+  connected_at: string | null;
+  connected_by_label: string;
+  daily_limit: number;
+  window_start: string;
+  window_end: string;
+  default_time: string;
+  visibility: "public" | "unlisted" | "private";
+  api_adapters: string[];
+  oauth_configured: boolean;
+  manual_reason: string;
+  upload_page: string;
+}
+
+export interface ChannelUpdateInput {
+  mode?: "manual" | "api";
+  daily_limit?: number;
+  window_start?: string;
+  window_end?: string;
+  default_time?: string;
+  visibility?: "public" | "unlisted" | "private";
+}
+
+export interface PublishingStatus {
+  publishing_enabled: boolean;
+  auto_upload_after_approval: boolean;
+  require_manager_review_before_upload: boolean;
+  allow_unapproved_publish: boolean;
+  kill_switch_active: boolean;
+  pending_reviews: number;
+  jobs: Record<string, number>;
+  queue_backend: string;
+  timezone: string;
+  channels: PublishingChannel[];
+  checklist: string[];
+}
+
+export interface ManualPackage {
+  job_id: string;
+  platform: string;
+  label: string;
+  upload_page: string;
+  title: string;
+  caption: string;
+  hashtags: string[];
+  video_asset_id: string | null;
+  thumbnail_asset_id: string | null;
+  video_sha256: string;
+  approval_valid: boolean;
+  hash_ok: boolean;
+  expires_at: string | null;
+  suggested_time: string;
+}
+
+export interface AppNotification {
+  id: string;
+  kind: string;
+  level: "info" | "success" | "warning" | "error";
+  title: string;
+  message: string;
+  link: string;
+  read: boolean;
+  created_at: string;
+}
+
+export interface NotificationList {
+  items: AppNotification[];
+  unread: number;
 }

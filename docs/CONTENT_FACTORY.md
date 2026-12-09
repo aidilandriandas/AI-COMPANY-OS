@@ -3,7 +3,7 @@
 Tim AI di misi **Content Factory** memproduksi video pendek vertikal (9:16, 30–60 detik) **sendiri**:
 riset → cek fakta → naskah → suara → visual → subtitle → render → QC → metadata. Hasilnya bisa ditonton,
 diperiksa, dan diunduh di halaman **Content & Asset Library** (`/library`). Tidak ada upload di fase ini —
-video berhenti di status **Siap review** dan menunggu Approval Center (Phase 8).
+video berhenti di status **Siap review** dan masuk Approval Center (Phase 8, lihat [PUBLISHING.md](PUBLISHING.md)).
 
 ## Cara memakai
 

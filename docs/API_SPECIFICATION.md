@@ -220,6 +220,34 @@ Baca = `missions:read`; buat/produksi ulang/arsip = `missions:manage` (hanya man
 Tipe event baru: `content.created`, `content.qc_failed`, `content.ready`.
 Mengarsipkan/menyelesaikan misi membatalkan produksi yang belum selesai.
 
+## Approval Center & Publishing (Phase 8)
+
+Baca = `missions:read`; keputusan & edit metadata = `approval:decide` (hanya manusia); kelola job & akun =
+`publishing:manage`; checklist = `settings:manage`. Token/kredensial platform tidak pernah ada di respons.
+
+| Method | Path | Keterangan |
+|---|---|---|
+| GET | `/api/v1/approvals?status=pending_review&mission_id=` | Antrean review (`status=` kosong = semua riwayat) |
+| GET / PUT | `/api/v1/approvals/checklist` | Butir checklist wajib (`{"items": [...]}`, 1–10, unik) |
+| GET | `/api/v1/approvals/{id}` | Review Package: review, konten lengkap, SRT, rencana per platform, biaya, diff vs versi sebelumnya, revisi metadata, riwayat, job, checklist, integritas, posisi antrean + id berikut/sebelumnya |
+| POST | `/api/v1/approvals/{id}/approve` | `{"platforms", "checklist", "schedule_mode": "now"|"schedule", "schedule_at"?, "note"?}`. Checklist tidak lengkap/platform tidak valid → `422`; hash tidak cocok, Kill Switch, review bukan `pending_review` → `409` |
+| POST | `/api/v1/approvals/{id}/revision` | `{"note", "marks": [{"at", "note"}]}` → versi baru diproduksi |
+| POST | `/api/v1/approvals/{id}/reject` | `{"reason"}` (wajib) → catatan Brain `05-learnings/content-rejections/` |
+| POST | `/api/v1/approvals/{id}/metadata` | `{"platform", "title"?, "caption"?, "hashtags"?, "note"?}` → revisi metadata baru (hash baru) |
+| GET | `/api/v1/publishing/status` | `PUBLISHING_ENABLED`, aturan terkunci, Kill Switch, jumlah review & job per status, kanal, checklist |
+| GET | `/api/v1/publishing/jobs?status=&platform=&mission_id=` | Job + `actions` yang tersedia |
+| GET | `/api/v1/publishing/jobs/{id}/package` | Paket Manual Publishing (id aset video/thumbnail, teks, halaman upload, `approval_valid`, `hash_ok`) |
+| POST | `/api/v1/publishing/jobs/{id}/cancel` \| `/retry` \| `/mark-published` | `mark-published`: `{"url"?}` (http/https) |
+| PUT | `/api/v1/publishing/channels/{platform}` | `{"mode"?, "daily_limit"?, "window_start"?, "window_end"?, "default_time"?, "visibility"?}`; mode `api` butuh akun terhubung |
+| POST | `/api/v1/publishing/channels/{platform}/connect` | `{"adapter": "mock"|"youtube"}`; YouTube → `{"authorization_url"}` (OAuth belum dikonfigurasi → `409`) |
+| POST | `/api/v1/publishing/channels/{platform}/disconnect` | Mencabut token (YouTube) dan kembali ke Manual |
+| GET | `/api/v1/publishing/oauth/{platform}/callback` | Publik (dibuktikan `state` sekali pakai). Redirect `303` ke `FRONTEND_BASE_URL/publishing?oauth=connected|error` |
+| GET | `/api/v1/notifications` | `{"items", "unread"}` |
+| POST | `/api/v1/notifications/read` | `{"ids": []}` (kosong = semua) |
+
+Tipe notifikasi: `approval.review_requested`, `approval.expired`, `approval.invalidated`, `publish.succeeded`,
+`publish.failed`, `publish.blocked`; semua keputusan & upload tercatat di audit log.
+
 ## CLI administrasi
 
 ```bash

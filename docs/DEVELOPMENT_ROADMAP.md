@@ -135,5 +135,36 @@ Rincian: [CONTENT_FACTORY.md](CONTENT_FACTORY.md).
 - Misi diarsipkan/diselesaikan → produksi yang belum selesai otomatis dibatalkan (tidak menggantung).
 - Tes: 193 tes backend, 45 tes frontend, 7 tes E2E (termasuk produksi video nyata end-to-end).
 
-Ditunda: penulis naskah & SEO berbasis LLM, riset web nyata (Phase 9/10); Review Package, approval, upload (Phase 8);
+Ditunda: penulis naskah & SEO berbasis LLM, riset web nyata (Phase 9/10); Review Package, approval, upload (Phase 8 ✅);
 musik latar berlisensi & footage/ilustrasi; model suara Piper (adapter ada, belum diuji karena unduhan model diblokir di lingkungan uji).
+
+## Hasil Phase 8
+
+Rincian: [PUBLISHING.md](PUBLISHING.md).
+
+- Database (migrasi `0008`): `approvals`, `metadata_revisions`, `publish_jobs`, `publishing_channels`, `notifications`,
+  `oauth_states`; status konten baru `approved`, `published`, `rejected`.
+- **Approval Center** (`/approvals`): antrean review satu per satu (tanpa "setujui semua"), Review Package lengkap —
+  pemutar + tanda waktu, naskah & subtitle SRT, fakta & sumber, QC, aset & hak, metadata per platform (Manager bisa
+  mengedit → revisi metadata baru), rencana upload, biaya, perbandingan dengan versi sebelumnya & riwayat.
+- Keputusan hanya akun manusia ber-`approval:decide`: **Setujui** (checklist wajib dari Settings, pilih platform,
+  sekarang/jadwal) → approval terikat ID versi + SHA-256 video + hash metadata per platform, kedaluwarsa
+  `APPROVAL_EXPIRY_DAYS`; **Minta revisi** (catatan + tanda waktu → versi baru otomatis); **Tolak** (alasan → Brain
+  `05-learnings/content-rejections/`).
+- **Publishing Center** (`/publishing`): status `PUBLISHING_ENABLED`/Kill Switch, antrean job (batal/retry/paket manual/
+  tandai terpublikasi), akun & jadwal per platform (mode, batas harian, jendela waktu, jam default, visibilitas),
+  editor checklist.
+- Adapter: **YouTube Data API v3** (OAuth + PKCE, resumable upload, refresh token, thumbnail), **MOCK** (berlabel, bukti
+  JSON) untuk semua platform; TikTok/Instagram/Facebook = **Manual Publishing Mode**. Tanpa otomasi browser.
+- Penjadwal + worker: validasi ulang tepat sebelum upload (approval, kedaluwarsa, hash, platform, Kill Switch,
+  `PUBLISHING_ENABLED`, akun, jendela), idempotensi, retry dengan backoff, pemulihan upload macet.
+- Token OAuth terenkripsi (Fernet/HKDF dari `ENCRYPTION_KEY`), tidak pernah dikirim ke browser.
+- Notifikasi (lonceng + notifikasi browser opsional) dan audit untuk setiap keputusan/upload.
+- Konten "Siap review" dari Phase 7 otomatis dimasukkan ke Approval Center (backfill).
+- Perbaikan Phase 6: klaim run worker memakai `FOR NO KEY UPDATE` — sebelumnya run yang baru diantrekan bisa
+  tertinggal `queued` bila worker mengambilnya sebelum event handoff selesai ditulis (terlihat saat E2E paralel).
+- Tes: 215 tes backend, 55 tes frontend, 8 tes E2E (termasuk produksi → approval → upload MOCK + paket manual).
+
+Ditunda: integrasi resmi TikTok/Instagram/Facebook (butuh audit/review aplikasi di platform masing-masing); uji
+YouTube dengan akun Google sungguhan (butuh kredensial OAuth Manager); multi-akun per platform; biaya nyata (Phase 10).
+

@@ -14,8 +14,22 @@ from backend.app.models.identity import Permission, Role, User, UserSession, rol
 from backend.app.models.mission import Mission, MissionKpi, MissionTemplate
 from backend.app.models.orchestration import EmployeeMessage, OfficeEvent, TaskRun
 from backend.app.models.policy import ActionRequest, AutonomyPolicy, SystemSetting
+from backend.app.models.publishing import (
+    Approval,
+    MetadataRevision,
+    Notification,
+    OAuthState,
+    PublishingChannel,
+    PublishJob,
+)
 
 __all__ = [
+    "Approval",
+    "MetadataRevision",
+    "Notification",
+    "OAuthState",
+    "PublishingChannel",
+    "PublishJob",
     "Artifact",
     "ArtifactVersion",
     "FactClaim",

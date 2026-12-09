@@ -30,6 +30,7 @@
 | Media (Phase 7) | File video/audio dialirkan lewat URL bertanda tangan HMAC-SHA256 (kunci turunan `JWT_SECRET`) yang terikat ke satu aset + waktu kedaluwarsa (`MEDIA_URL_TTL_SECONDS`); token sesi tidak pernah masuk URL. Path file divalidasi tetap di dalam `storage/videos` (traversal ditolak) |
 | Content Factory | Brief berisi rahasia ditolak; URL sumber hanya http/https; aksi buat/produksi ulang/arsip hanya akun manusia (`missions:manage`); naskah hanya memakai klaim terverifikasi; video lulus QC berstatus `ready_for_review` — **tidak ada upload** (Phase 8, tetap butuh approval Manager); `storage/` di-ignore Git |
 | Proses eksternal | FFmpeg/eSpeak/Piper dipanggil dengan daftar argumen (tanpa shell), teks narasi lewat file/stdin, ada batas waktu |
+| Approval & Publishing (Phase 8) | Keputusan hanya manusia ber-`approval:decide` (diperiksa di service); approval terikat SHA-256 video + hash metadata dan kedaluwarsa; validasi ulang tepat sebelum upload (approval, hash, platform, Kill Switch, `PUBLISHING_ENABLED`); idempotensi; hanya API resmi (tanpa otomasi browser). OAuth: authorization code + PKCE, `state` sekali pakai disimpan sebagai hash; access/refresh token dienkripsi Fernet (kunci HKDF dari `ENCRYPTION_KEY`), tidak pernah dikirim ke browser atau log; `YOUTUBE_CLIENT_SECRET` hanya di `.env` backend. Tautan "terpublikasi" hanya http/https |
 | `.gitignore` | `.env`, `storage/`, `brain/`, `logs/` tidak di-commit |
 | `.env` | Rahasia acak dibuat skrip setup; di Linux/macOS izin file `600` |
 | Password | Argon2id; kebijakan min. 12 karakter, 3 jenis karakter, tidak memuat username/email; tidak pernah dicatat |
@@ -63,10 +64,10 @@
 
 - Pembatasan laju (rate limit) per IP di level reverse proxy, 2FA untuk Manager — dipertimbangkan sebelum production.
 - Role database terpisah (bukan pemilik tabel) agar trigger audit tidak bisa dimatikan aplikasi — Phase 10.
-- Enkripsi OAuth token & kredensial provider — Phase 8/9.
+- Enkripsi kredensial provider AI (Phase 9). Token OAuth platform sudah terenkripsi (Phase 8).
 - Memory Inbox UI (approve/reject usulan agent), Pin/Lock/Archive dari UI — Phase 10.
 - Secret scanner berbasis entropi untuk rahasia berformat tak dikenal — dipertimbangkan.
-- Approval terikat hash artefak + Review Package — Phase 8. Penegakan budget otomatis (R2) — Phase 10.
+- Penegakan budget otomatis (R2) — Phase 10.
 - Backup database & vault — Phase 10.
 
 ## Melaporkan masalah

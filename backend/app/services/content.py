@@ -7,7 +7,7 @@ Setiap tahap adalah `Task` biasa (terikat `artifact_version_id`) yang dijalankan
 
 * File: `storage/videos/<misi>/<konten>/v<N>/` (lihat `integrations/media/pipeline.py`).
 * QC gagal / hard-fail → versi `qc_failed`, tahap sisa dibatalkan, TIDAK masuk antrean review.
-* QC lulus + metadata selesai → `ready_for_review` (Approval Center & upload di Phase 8).
+* QC lulus + metadata selesai → `ready_for_review` + Review Package di Approval Center (Phase 8).
 * Tidak ada upload di Phase 7. File final tidak pernah dihapus otomatis (arsip saja).
 """
 
@@ -381,8 +381,11 @@ def reproduce(
     note = writer.clean(note, 1000)
     if scan_text(note, settings.secret_values()):
         raise ValidationFailed("Catatan tampak berisi rahasia.")
-    if current.status in ("ready_for_review", "qc_failed"):
-        current.status = "superseded" if current.status == "ready_for_review" else current.status
+    from backend.app.services import publishing  # impor lokal: publishing mengimpor modul ini
+
+    publishing.supersede_open(db, artifact, reason=f"Digantikan produksi ulang v{current.version + 1}.")
+    if current.status in ("ready_for_review", "approved"):
+        current.status = "superseded"
     version = _create_version(
         db, settings, actor, mission, artifact, current.version + 1, revision_note=note, context=context
     )
@@ -432,6 +435,9 @@ def archive(
     )
     if active:
         raise ConflictError("Masih ada tahap yang berjalan. Batalkan run-nya di Production Monitor dulu.")
+    from backend.app.services import publishing  # impor lokal: publishing mengimpor modul ini
+
+    publishing.supersede_open(db, artifact, reason="Konten diarsipkan.")
     for task in open_tasks:
         task.status = "cancelled"
     for version in artifact.versions:
@@ -478,6 +484,10 @@ def close_for_mission(db: Session, mission: Mission, *, reason: str) -> int:
         artifact = version.artifact
         if artifact.status == "producing" and artifact.current_version == version.version:
             artifact.status = "cancelled"
+    from backend.app.services import publishing  # impor lokal: publishing mengimpor modul ini
+
+    for artifact in db.scalars(select(Artifact).where(Artifact.mission_id == mission.id)):
+        publishing.supersede_open(db, artifact, reason=reason)
     return len(versions)
 
 
@@ -986,6 +996,9 @@ def _metadata(db, settings, mission, artifact, version, workdir, employee) -> st
     version.completed_at = _now()
     artifact.status = "ready_for_review"
     db.flush()
+    from backend.app.services import publishing  # impor lokal: publishing mengimpor modul ini
+
+    publishing.open_review(db, version, artifact, actor_label=f"{employee.name} ({employee.code})")
     check = db.scalar(select(QualityCheck).where(QualityCheck.version_id == version.id))
     emit(
         db,

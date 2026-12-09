@@ -562,6 +562,38 @@ def test_stale_running_run_is_recovered_and_resumed(
     assert "run.recovered" in event_types(run["id"])
 
 
+def test_claim_is_not_blocked_by_uncommitted_event_referencing_the_run(
+    db_client: TestClient, manager_token: str, queue: list[uuid.UUID]
+) -> None:
+    """Regresi: worker bisa mengambil run sebelum transaksi pembuatnya selesai menulis event handoff.
+
+    Event itu memegang kunci FK (FOR KEY SHARE) pada baris run; klaim tidak boleh melewatinya
+    (kalau dilewati, run tertinggal `queued`).
+    """
+    mission = running_mission(db_client, manager_token)
+    task = first_task(db_client, manager_token, mission["id"])
+    run_id = uuid.UUID(start(db_client, manager_token, task["id"])["id"])
+    queue.clear()
+    factory = get_session_factory()
+    with factory() as holder:
+        holder.add(
+            OfficeEvent(
+                id=uuid.uuid4(),
+                type="task.handoff",
+                message="belum di-commit",
+                level="info",
+                run_id=run_id,
+                actor_label="test",
+                data={},
+            )
+        )
+        holder.flush()  # INSERT tanpa commit → kunci FOR KEY SHARE pada task_runs
+        with factory() as worker:
+            claimed = orch._claim(worker, get_settings(), run_id)
+            assert claimed is not None and claimed.status == "running"
+        holder.rollback()
+
+
 def test_disabling_employee_pauses_its_runs(
     db_client: TestClient, manager_token: str, queue: list[uuid.UUID]
 ) -> None:

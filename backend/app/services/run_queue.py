@@ -66,6 +66,30 @@ def enqueue_run(run_id: uuid.UUID, *, delay: float = 0.0) -> bool:
         return False
 
 
+def _publish_in_thread(job_id: uuid.UUID) -> None:
+    from backend.app.services.publishing import execute_job
+
+    try:
+        execute_job(job_id)
+    except Exception:  # noqa: BLE001
+        log.exception("Job publish %s gagal di thread pool", job_id)
+
+
+def enqueue_publish(job_id: uuid.UUID) -> bool:
+    """Masukkan job upload ke antrean yang sama dengan run agent. False bila broker tidak dapat dihubungi."""
+    try:
+        if get_settings().orchestrator_queue == "celery":
+            from workers.celery_app import publish_job
+
+            publish_job.apply_async(args=[str(job_id)])
+        else:
+            _thread_pool().submit(_publish_in_thread, job_id)
+        return True
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Gagal memasukkan job publish %s ke antrean: %s", job_id, type(exc).__name__)
+        return False
+
+
 def queue_status() -> dict[str, Any]:
     """Status worker NYATA (bukan asumsi): ping Celery atau keadaan thread pool."""
     settings = get_settings()

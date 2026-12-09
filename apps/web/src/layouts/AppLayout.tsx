@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { KillSwitchBanner } from "../components/missions/KillSwitchBanner";
 import { MissionSwitcher } from "../components/missions/MissionSwitcher";
+import { NotificationBell } from "../components/notifications/NotificationBell";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { api } from "../services/api";
 import { useAuthStore } from "../stores/authStore";
@@ -21,6 +22,8 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   "/production": { title: "Production Monitor", subtitle: "Antrean, task run, progres, error, dan retry runtime agent" },
   "/library": { title: "Content & Asset Library", subtitle: "Video hasil produksi AI — tonton, cek QC, fakta, aset, dan unduh" },
   "/workflow": { title: "Workflow Studio", subtitle: "Tahap workflow misi, agent per tahap, langkah eksekusi, dan retry" },
+  "/approvals": { title: "Approval Center", subtitle: "Review paket konten, checklist, lalu Setujui / Revisi / Tolak — approval terikat hash video" },
+  "/publishing": { title: "Publishing Center", subtitle: "Jadwal upload, akun platform (OAuth resmi), mode manual, dan status publikasi" },
   "/account": { title: "Akun Saya", subtitle: "Password dan sesi login" },
 };
 
@@ -109,6 +112,7 @@ export function AppLayout({ currentPhase }: { currentPhase: number }) {
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {canReadMissions && <MissionSwitcher />}
             <span className="rounded-full border border-slate-700 px-3 py-1 text-slate-300">Phase {currentPhase}</span>
+            {canReadMissions && <NotificationBell />}
             {user && (
               <>
                 <NavLink

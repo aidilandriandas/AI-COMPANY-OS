@@ -25,8 +25,9 @@ from backend.app.api.company_routes import router as company_router
 from backend.app.api.content_routes import router as content_router
 from backend.app.api.mission_routes import router as mission_router
 from backend.app.api.orchestration_routes import router as orchestration_router
+from backend.app.api.publishing_routes import router as publishing_router
 from backend.app.api.routes import router
-from backend.app.core.config import APP_VERSION, get_settings
+from backend.app.core.config import APP_VERSION, Settings, get_settings
 from backend.app.core.logging import configure_logging
 from backend.app.realtime.ws import router as realtime_router
 from backend.app.services.brain.service import BrainError, BrainService
@@ -36,7 +37,7 @@ from brain_engine.vault.structure import initialize_vault
 logger = logging.getLogger("aicos")
 
 
-async def _brain_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
+async def _brain_sync_loop(settings: Settings) -> None:
     """Sinkronisasi awal + (bila BRAIN_SYNC_WATCHER=true) pemindaian berkala perubahan dari Obsidian."""
     from backend.app.database.session import get_session_factory
 
@@ -56,6 +57,27 @@ async def _brain_sync_loop(settings) -> None:  # type: ignore[no-untyped-def]
         if not settings.brain_sync_watcher:
             return
         await asyncio.sleep(settings.brain_sync_interval_seconds)
+
+
+async def _publish_loop(settings: Settings) -> None:
+    """Penjadwal upload (Phase 8): approval kedaluwarsa, upload macet, job jatuh tempo → antrean."""
+    from backend.app.database.session import get_session_factory
+    from backend.app.services import publishing
+
+    def run_once() -> dict[str, int]:
+        with get_session_factory()() as db:
+            return publishing.tick(db, settings)
+
+    while True:
+        try:
+            result = await asyncio.to_thread(run_once)
+            if any(result.values()):
+                logger.info("Penjadwal publishing: %s", result)
+        except Exception:  # noqa: BLE001 — database mati tidak boleh menghentikan aplikasi
+            logger.warning(
+                "Penjadwal publishing gagal (database belum siap?). Dicoba lagi nanti.", exc_info=True
+            )
+        await asyncio.sleep(settings.publish_tick_seconds)
 
 
 def create_app() -> FastAPI:
@@ -129,14 +151,15 @@ def create_app() -> FastAPI:
                         logger.info("Run terputus dipulihkan dari checkpoint: %d", recovered)
             except Exception:  # noqa: BLE001
                 logger.warning("Checkpointer LangGraph belum siap (database belum siap?)", exc_info=True)
-        sync_task = None
+        tasks: list[asyncio.Task[None]] = []
         if settings.app_env != "test":
-            sync_task = asyncio.create_task(_brain_sync_loop(settings))
+            tasks.append(asyncio.create_task(_brain_sync_loop(settings)))
+            tasks.append(asyncio.create_task(_publish_loop(settings)))
         yield
-        if sync_task is not None:
-            sync_task.cancel()
+        for task in tasks:
+            task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
-                await sync_task
+                await task
         logger.info("AI Company OS berhenti")
 
     app = FastAPI(
@@ -206,6 +229,7 @@ def create_app() -> FastAPI:
     app.include_router(company_router)
     app.include_router(orchestration_router)
     app.include_router(content_router)
+    app.include_router(publishing_router)
     app.include_router(realtime_router)
     return app
 

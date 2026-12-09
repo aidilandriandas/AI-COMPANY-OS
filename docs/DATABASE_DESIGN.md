@@ -170,6 +170,20 @@ Seed: permission `missions:read` untuk manager, operator, viewer.
 
 File media **tidak** disimpan di database — hanya metadata + hash; isi ada di `storage/videos/<misi>/<konten>/v<N>/`.
 
+## Tabel Approval & Publishing (Phase 8, migrasi `0008_approval_publishing`)
+
+| Tabel | Isi | Catatan |
+|---|---|---|
+| `approvals` | Review/approval per versi: `status` (pending_review, approved, revision_requested, rejected, expired, invalidated, superseded), `video_sha256`, `metadata_hash`, `platform_hashes` JSONB, `approved_platforms`, `schedule_mode`/`schedule_at`, `checklist`, `note`, `marks`, `decided_by`, `expires_at`, `invalid_reason` | Unique parsial: satu review terbuka (pending/approved) per versi |
+| `metadata_revisions` | Riwayat metadata per versi: `revision`, `platform_metadata`, `metadata_hash`, `edited_by_label`, `by_manager`, `note` | Unique (`version_id`, `revision`) |
+| `publish_jobs` | Satu job per approval+platform: `mode` (api/manual), `adapter`, `status`, `scheduled_at`, `attempts`/`max_attempts`, `idempotency_key` (unique), `video_sha256`, `metadata_hash`, `external_id`/`external_url`, `is_mock`, `last_error` | |
+| `publishing_channels` | PK `platform`: `mode`, `adapter`, `daily_limit`, `window_start`/`window_end`/`default_time`, `visibility`, akun, `credentials_encrypted` (Fernet), `token_expires_at` | Token tidak pernah keluar dari backend |
+| `notifications` | `kind`, `level`, `title`, `message`, `link`, `mission_id`, `read_at` | |
+| `oauth_states` | `state_hash` (PK), `platform`, `user_id`, `verifier_encrypted` (PKCE), `expires_at` | Sekali pakai, 10 menit |
+
+Status `artifacts`/`artifact_versions` ditambah `approved`, `published`, `rejected` (downgrade memetakan kembali ke
+`ready_for_review`).
+
 ## Konvensi
 
 - UUID primary key, `created_at`/`updated_at` timestamptz, foreign key + index eksplisit, constraint `CHECK`.
@@ -179,5 +193,5 @@ File media **tidak** disimpan di database — hanya metadata + hash; isi ada di 
 
 ## Rencana tabel berikutnya
 
-Tabel domain lain (approvals, publishing, analytics, dll.) dibuat pada fase
+Tabel domain lain (analytics, finance, dll.) dibuat pada fase
 yang membangun fiturnya — lihat [MASTER_PROMPT.md](MASTER_PROMPT.md) Bagian 8.

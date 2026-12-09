@@ -34,8 +34,28 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from backend.app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 ARTIFACT_KINDS = ("video",)
-ARTIFACT_STATUSES = ("producing", "qc_failed", "ready_for_review", "failed", "cancelled", "archived")
-VERSION_STATUSES = ("producing", "qc_failed", "ready_for_review", "failed", "cancelled", "superseded")
+ARTIFACT_STATUSES = (
+    "producing",
+    "qc_failed",
+    "ready_for_review",
+    "approved",
+    "published",
+    "rejected",
+    "failed",
+    "cancelled",
+    "archived",
+)
+VERSION_STATUSES = (
+    "producing",
+    "qc_failed",
+    "ready_for_review",
+    "approved",
+    "published",
+    "rejected",
+    "failed",
+    "cancelled",
+    "superseded",
+)
 ASSET_KINDS = (
     "video",
     "preview",
