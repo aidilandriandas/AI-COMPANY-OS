@@ -25,10 +25,11 @@ from backend.app.services.actors import audit, require_human
 from backend.app.services.audit import RequestContext
 from backend.app.services.brain.service import BrainActor, BrainConflict, BrainNotFound, BrainService
 from backend.app.services.errors import ConflictError, ValidationFailed
+from backend.app.services.llm import chat_model, record_billed_failure
 from backend.app.services.orchestration import agent_actor, employee_label
 from backend.app.services.policy import PolicyActor, request_action
 from brain_engine.security.secret_scanner import scan_text
-from integrations.llm.chat import ProviderUnavailable, get_chat_model
+from integrations.llm.chat import ProviderError, ProviderUnavailable
 
 MAX_MESSAGE_CHARS = 2000
 
@@ -209,7 +210,7 @@ def send_message(
         try:
             if not verdict.ok:
                 raise ProviderUnavailable(verdict.reason)
-            result = get_chat_model(employee.provider, employee.model).generate(
+            result = chat_model(settings, employee.provider, employee.model).generate(
                 system=employee.system_prompt, prompt=text, purpose="reply", subject=text[:120]
             )
             reply_text = result.text
@@ -225,8 +226,17 @@ def send_message(
                 output_tokens=result.output_tokens,
                 cost=result.cost,
             )
-        except ProviderUnavailable as exc:
+        except ProviderError as exc:
             reply_text = f"(Balasan otomatis tidak tersedia: {exc}) Pesan tetap masuk inbox tugas."
+            record_billed_failure(
+                db,
+                exc,
+                provider=employee.provider,
+                model=employee.model,
+                purpose="reply",
+                mission_id=employee.mission_id,
+                employee_id=employee.id,
+            )
         if task is None:
             reply_text += " Saat ini saya tidak punya tugas aktif; pesan disimpan untuk tugas berikutnya."
 

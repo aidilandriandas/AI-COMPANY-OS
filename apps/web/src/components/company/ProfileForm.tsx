@@ -148,12 +148,23 @@ export function ProfileForm({ initial, mode, submitLabel, onSubmit, onCancel }: 
             <span className="mb-1 block text-slate-400">Provider AI</span>
             <select className={inputClass} value={values.provider} onChange={(e) => set("provider", e.target.value)}>
               <option value="mock">mock (MOCK — tanpa biaya)</option>
+              <option value="mock-alt">mock-alt (MOCK — tanpa biaya)</option>
+              <option value="anthropic">anthropic (Claude — berbayar per token)</option>
+              <option value="ollama">ollama (model lokal — tanpa biaya)</option>
             </select>
-            <span className="mt-1 block text-xs text-slate-500">Provider asli (OpenAI, Anthropic, Gemini, lokal) menyusul di Phase 10.</span>
+            <span className="mt-1 block text-xs text-slate-500">
+              API key hanya di .env backend (ANTHROPIC_API_KEY), tidak pernah di browser. Biaya dicatat di Finance.
+            </span>
           </label>
           <label className="block">
             <span className="mb-1 block text-slate-400">Model</span>
-            <input maxLength={128} className={inputClass} value={values.model ?? ""} onChange={(e) => set("model", e.target.value)} />
+            <input
+              maxLength={128}
+              className={inputClass}
+              value={values.model ?? ""}
+              placeholder={values.provider === "anthropic" ? "claude-opus-5-5" : values.provider === "ollama" ? "llama3.2" : "mock-default"}
+              onChange={(e) => set("model", e.target.value)}
+            />
           </label>
         </div>
       )}

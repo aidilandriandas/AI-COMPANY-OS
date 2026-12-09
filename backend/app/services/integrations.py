@@ -18,6 +18,7 @@ from ai_engine.tools.catalog import TOOL_CATALOG
 from backend.app.core.config import Settings
 from backend.app.models import AiEmployee, Mission
 from backend.app.services import publishing
+from backend.app.services.llm import ai_status
 from brain_engine.versioning.git_vault import git_available
 from integrations.llm.registry import provider_status, tts_status
 from integrations.media.ffmpeg import find_tools
@@ -25,6 +26,7 @@ from integrations.media.ffmpeg import find_tools
 STATE_MAP = {
     "MOCK": "mock",
     "LOCAL": "local",
+    "CONFIGURED": "configured",
     "NOT_CONFIGURED": "not_configured",
     "NOT_IMPLEMENTED": "not_implemented",
 }
@@ -56,7 +58,6 @@ def _entry(
 def connections(db: Session, settings: Settings) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for kind, (label, env) in AI_KINDS.items():
-        has_key = kind == "ai" and bool(settings.ai_api_key.get_secret_value())
         status = (
             tts_status(
                 settings.tts_provider,
@@ -65,7 +66,9 @@ def connections(db: Session, settings: Settings) -> list[dict[str, Any]]:
                 piper_path=settings.tts_piper_path,
             )
             if kind == "tts"
-            else provider_status(kind, getattr(settings, f"{kind}_provider"), has_key)
+            else ai_status(settings, settings.ai_provider)
+            if kind == "ai"
+            else provider_status(kind, getattr(settings, f"{kind}_provider"))
         )
         out.append(
             _entry(

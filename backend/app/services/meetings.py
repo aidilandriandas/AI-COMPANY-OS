@@ -43,10 +43,11 @@ from backend.app.services.actors import audit, require_human
 from backend.app.services.audit import RequestContext
 from backend.app.services.brain.service import BrainActor, BrainConflict, BrainNotFound, BrainService
 from backend.app.services.errors import ConflictError, NotFoundError, ValidationFailed
+from backend.app.services.llm import chat_model, record_billed_failure
 from backend.app.services.messages import classify
 from backend.app.services.orchestration import agent_actor, employee_label
 from backend.app.services.policy import PolicyActor, kill_switch_state, request_action
-from integrations.llm.chat import ProviderUnavailable, get_chat_model
+from integrations.llm.chat import ProviderError, ProviderUnavailable
 
 log = logging.getLogger("aicos.meetings")
 
@@ -196,7 +197,7 @@ def _speak(
     try:
         if not verdict.ok:
             raise ProviderUnavailable(verdict.reason)
-        result = get_chat_model(employee.provider, employee.model).generate(
+        result = chat_model(settings, employee.provider, employee.model).generate(
             system=employee.system_prompt, prompt=prompt, purpose=purpose, subject=meeting.agenda[:120]
         )
         text = result.text
@@ -207,8 +208,12 @@ def _speak(
             mission_id=meeting.mission_id or employee.mission_id, employee_id=employee.id,
             input_tokens=result.input_tokens, output_tokens=result.output_tokens, cost=result.cost,
         )
-    except ProviderUnavailable as exc:
+    except ProviderError as exc:
         text = f"(Tidak ikut bicara: {exc})"
+        record_billed_failure(
+            db, exc, provider=employee.provider, model=employee.model, purpose=purpose,
+            mission_id=meeting.mission_id or employee.mission_id, employee_id=employee.id,
+        )
     turn = MeetingTurn(
         meeting_id=meeting.id, round=round_no, employee_id=employee.id,
         speaker_label=employee_label(employee)[:128], text=text[:4000], provider=employee.provider,

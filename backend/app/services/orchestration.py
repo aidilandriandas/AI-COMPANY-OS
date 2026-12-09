@@ -51,8 +51,9 @@ from backend.app.services.audit import RequestContext
 from backend.app.services.brain.context import build_context
 from backend.app.services.brain.service import BrainActor, BrainConflict, BrainNotFound, BrainService
 from backend.app.services.errors import ConflictError, ValidationFailed
+from backend.app.services.llm import chat_model, record_billed_failure
 from backend.app.services.policy import PolicyActor, evaluate, request_action
-from integrations.llm.chat import ProviderUnavailable, get_chat_model
+from integrations.llm.chat import ProviderError, ProviderUnavailable
 from integrations.media.ffmpeg import MediaToolMissing
 
 log = logging.getLogger("aicos.orchestration")
@@ -420,7 +421,7 @@ class _StepRunner:
         if not verdict.ok:
             db.commit()  # simpan notifikasi
             raise StopRequested(verdict.reason)
-        llm = get_chat_model(provider, model)  # provider asli belum ada → ProviderUnavailable
+        llm = chat_model(self.settings, provider, model)  # konfigurasi salah → ProviderUnavailable
         previous_provider = (outputs[-1]["provider"], outputs[-1]["model"]) if outputs else None
         switched = previous_provider is not None and previous_provider != (provider, model)
 
@@ -504,9 +505,24 @@ class _StepRunner:
                 f"Tugas: {task.title}\n{task.description}\n\nLangkah sebelumnya:\n{history or '-'}"
                 f"\n\nInstruksi Manager (inbox):\n{instructions or '-'}"
             )
-            result = llm.generate(
-                system=employee.system_prompt, prompt=prompt, purpose=step["purpose"], subject=task.title
-            )
+            try:
+                result = llm.generate(
+                    system=employee.system_prompt, prompt=prompt, purpose=step["purpose"], subject=task.title
+                )
+            except ProviderError as exc:
+                record_billed_failure(
+                    db,
+                    exc,
+                    provider=provider,
+                    model=model,
+                    purpose=step["purpose"],
+                    mission_id=mission.id,
+                    employee_id=employee.id,
+                    run_id=run.id,
+                    artifact_version_id=task.artifact_version_id,
+                )
+                db.commit()
+                raise
             tokens = result.input_tokens + result.output_tokens
             budget.record_safely(
                 db,

@@ -27,6 +27,7 @@ from backend.app.services.brain.service import BrainActor, BrainConflict, BrainE
 from backend.app.services.errors import ConflictError, NotFoundError, ValidationFailed
 from backend.app.services.missions import slugify
 from backend.app.services.policy import PolicyActor
+from integrations.llm.chat import DEFAULT_ANTHROPIC_MODEL
 from integrations.llm.registry import SUPPORTED_PROVIDERS
 
 logger = logging.getLogger(__name__)
@@ -389,11 +390,15 @@ def update_profile(
     provider = data.provider.strip().lower()
     if provider not in SUPPORTED_PROVIDERS["ai"]:
         raise ValidationFailed(
-            f"Provider '{provider}' belum tersedia. Saat ini hanya provider MOCK: 'mock' dan 'mock-alt' "
-            "(provider asli menyusul Phase 10).",
+            f"Provider '{provider}' belum tersedia. Pilihan: mock, mock-alt (MOCK, gratis), "
+            "anthropic (Claude, berbayar), ollama (lokal).",
             supported=sorted(SUPPORTED_PROVIDERS["ai"]),
         )
-    model = data.model.strip()[:128] or "mock-default"
+    model = data.model.strip()[:128] or {"anthropic": DEFAULT_ANTHROPIC_MODEL, "ollama": ""}.get(
+        provider, "mock-default"
+    )
+    if provider == "ollama" and not model:
+        raise ValidationFailed("Model Ollama wajib diisi (mis. 'llama3.2').")
     changed = [
         f
         for f, old, new in (

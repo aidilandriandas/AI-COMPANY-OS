@@ -20,6 +20,7 @@ from backend.app.core.config import APP_VERSION, CURRENT_PHASE, Settings
 from backend.app.database.engine import get_engine
 from backend.app.database.redis_client import get_redis
 from backend.app.schemas.health import ComponentHealth, HealthReport
+from backend.app.services.llm import ai_status
 from brain_engine.vault.structure import inspect_vault
 from brain_engine.versioning.git_vault import git_available
 from integrations.llm.registry import provider_status
@@ -100,12 +101,18 @@ def check_redis() -> ComponentHealth:
 
 
 def check_ai_provider(settings: Settings) -> ComponentHealth:
-    status = provider_status("ai", settings.ai_provider, bool(settings.ai_api_key.get_secret_value()))
+    status = ai_status(settings, settings.ai_provider)
     others = {
         kind: provider_status(kind, getattr(settings, f"{kind}_provider")).state
         for kind in ("embedding", "search", "tts", "image", "video")
     }
-    component_state = {"MOCK": "mock", "NOT_CONFIGURED": "degraded", "NOT_IMPLEMENTED": "degraded"}[
+    component_state = {
+        "MOCK": "mock",
+        "LOCAL": "ok",
+        "CONFIGURED": "ok",
+        "NOT_CONFIGURED": "degraded",
+        "NOT_IMPLEMENTED": "degraded",
+    }[
         status.state
     ]
     return ComponentHealth(

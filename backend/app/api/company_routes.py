@@ -47,7 +47,7 @@ from backend.app.services import orchestration as orchestration_service
 from backend.app.services import tasks as task_service
 from backend.app.services.audit import RequestContext
 from backend.app.services.errors import NotFoundError
-from integrations.llm.registry import provider_status
+from backend.app.services.llm import ai_status
 
 router = APIRouter(prefix="/api/v1")
 READ = require_permission("missions:read")
@@ -99,7 +99,7 @@ def employee_out(
         max_risk_level=e.max_risk_level,  # type: ignore[arg-type]
         provider=e.provider,
         model=e.model,
-        provider_state=provider_status("ai", e.provider).state,
+        provider_state=ai_status(settings, e.provider).state,
         status=e.status,  # type: ignore[arg-type]
         status_message=e.status_message,
         brain_path=e.brain_path,

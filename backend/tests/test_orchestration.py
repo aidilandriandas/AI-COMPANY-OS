@@ -614,3 +614,55 @@ def test_disabling_employee_pauses_its_runs(
     assert blocked.status_code == 409
     cancelled = db_client.post(f"{API}/runs/{run['id']}/cancel", headers=auth(manager_token))
     assert cancelled.status_code == 200 and cancelled.json()["status"] == "cancelled"
+
+
+def test_real_provider_transient_error_retries_and_cost_is_recorded(
+    db_client: TestClient, manager_token: str, queue: list[uuid.UUID], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Provider nyata (adapter Anthropic disimulasikan): error sementara → retry; refusal → gagal permanen,
+    dan setiap token yang ditagih tetap tercatat di Finance."""
+    from decimal import Decimal
+
+    from backend.app.models import CostRecord
+    from integrations.llm.chat import ChatResult, ProviderTransient, _Billed
+
+    mission = running_mission(db_client, manager_token)
+    task = first_task(db_client, manager_token, mission["id"])
+    employee_profile(
+        db_client, manager_token, task["assignee_id"], provider="anthropic", model="claude-opus-5-5"
+    )
+    calls: list[str] = []
+    mode = {"refuse": False}
+
+    class FakeClaude:
+        provider, model = "anthropic", "claude-opus-5-5"
+
+        def generate(self, *, system: str, prompt: str, purpose: str, subject: str) -> ChatResult:
+            calls.append(purpose)
+            if mode["refuse"]:
+                raise ProviderUnavailable("Model menolak permintaan ini (refusal).") from _Billed(
+                    "claude-opus-5-5", 100, 10, 0.0006
+                )
+            if calls.count("work") == 1 and purpose == "work":
+                raise ProviderTransient("Anthropic membatasi laju (429).")
+            return ChatResult(
+                "Hasil Claude.", "anthropic", "claude-opus-5-5", 1000, 200, mock=False, cost=0.008
+            )
+
+    monkeypatch.setattr(orch, "chat_model", lambda settings, provider, model: FakeClaude())
+    run = start(db_client, manager_token, task["id"])
+    assert drain(queue) == ["queued", "succeeded"]
+    with get_session_factory()() as db:
+        records = list(db.scalars(select(CostRecord).where(CostRecord.run_id == uuid.UUID(run["id"]))))
+    assert records and all(r.provider == "anthropic" and not r.is_mock for r in records)
+    assert sum((r.cost for r in records), Decimal(0)) == Decimal("0.008") * len(records)
+
+    mode["refuse"] = True
+    second = first_task(db_client, manager_token, mission["id"])
+    if second["id"] == task["id"]:
+        pytest.skip("tidak ada tugas kedua yang siap")
+    run2 = start(db_client, manager_token, second["id"])
+    assert drain(queue) == ["failed"]  # permanen: tidak diulang
+    with get_session_factory()() as db:
+        billed = list(db.scalars(select(CostRecord).where(CostRecord.run_id == uuid.UUID(run2["id"]))))
+    assert [float(r.cost) for r in billed] == [0.0006]

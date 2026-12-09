@@ -99,7 +99,7 @@ def test_risky_meeting_decision_goes_to_approval_center(
             text = "USUL: Publikasikan video ke YouTube besok." if purpose == "meeting_summary" else "Setuju."
             return ChatResult(text=text, provider="mock", model="mock", input_tokens=5, output_tokens=5)
 
-    monkeypatch.setattr(meetings, "get_chat_model", lambda provider, model: Risky())
+    monkeypatch.setattr(meetings, "chat_model", lambda settings, provider, model: Risky())
     mission = running_mission(db_client, manager_token)
     people = staff(db_client, manager_token, mission["id"], 2)
     body = {"agenda": "Jadwal publikasi", "participant_ids": [p["id"] for p in people],

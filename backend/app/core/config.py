@@ -67,6 +67,13 @@ class Settings(BaseSettings):
     ai_provider: str = "mock"
     ai_model: str = ""
     ai_api_key: SecretStr = SecretStr("")
+    #: Provider AI nyata (Phase 10). Key hanya di .env backend — tidak pernah ke frontend/VITE_.
+    anthropic_api_key: SecretStr = SecretStr("")
+    anthropic_base_url: str = ""
+    anthropic_effort: Literal["", "low", "medium", "high", "xhigh", "max"] = "medium"
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    llm_timeout_seconds: float = Field(default=120.0, ge=5, le=900)
+    llm_max_output_tokens: int = Field(default=16000, ge=256, le=64000)
     embedding_provider: str = "mock"
     embedding_model: str = ""
     search_provider: str = "mock"
@@ -254,6 +261,14 @@ class Settings(BaseSettings):
         return self.resolve_path(self.backup_path)
 
     @property
+    def effective_anthropic_key(self) -> str:
+        """ANTHROPIC_API_KEY; AI_API_KEY dipakai bila AI_PROVIDER=anthropic dan key khusus kosong."""
+        key = self.anthropic_api_key.get_secret_value()
+        if not key and self.ai_provider.strip().lower() == "anthropic":
+            key = self.ai_api_key.get_secret_value()
+        return key
+
+    @property
     def log_path(self) -> Path:
         return self.resolve_path(self.log_dir)
 
@@ -267,6 +282,7 @@ class Settings(BaseSettings):
             self.jwt_secret.get_secret_value(),
             self.encryption_key.get_secret_value(),
             self.ai_api_key.get_secret_value(),
+            self.anthropic_api_key.get_secret_value(),
             self.youtube_client_secret.get_secret_value(),
             self.netlify_auth_token.get_secret_value(),
         ]

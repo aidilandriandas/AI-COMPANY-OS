@@ -1,8 +1,8 @@
 """Status provider AI.
 
-Phase 1 hanya mendukung provider `mock`. Provider nyata (dan pemeriksaan koneksinya)
-ditambahkan bertahap; sampai saat itu status ditampilkan apa adanya, tidak pernah
-seolah-olah terhubung.
+Status ditampilkan apa adanya, tidak pernah seolah-olah terhubung. Provider LLM nyata
+(Phase 10): `anthropic` (CONFIGURED bila key ada — key tidak diuji tanpa diminta, agar tidak
+ada biaya diam-diam) dan `ollama` (LOCAL).
 """
 
 from __future__ import annotations
@@ -10,10 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-ProviderState = Literal["MOCK", "LOCAL", "NOT_CONFIGURED", "NOT_IMPLEMENTED"]
+ProviderState = Literal["MOCK", "LOCAL", "CONFIGURED", "NOT_CONFIGURED", "NOT_IMPLEMENTED"]
 
 SUPPORTED_PROVIDERS: dict[str, set[str]] = {
-    "ai": {"mock", "mock-alt"},
+    "ai": {"mock", "mock-alt", "anthropic", "ollama"},
     "embedding": {"mock"},
     "search": {"mock"},
     "tts": {"mock", "auto", "piper", "espeak"},
@@ -69,6 +69,21 @@ def provider_status(kind: str, provider: str, has_api_key: bool = False) -> Prov
         )
     if not name:
         return ProviderStatus(kind, "", "NOT_CONFIGURED", "Provider belum diisi.")
+    if kind == "ai" and name == "anthropic":
+        if has_api_key:
+            return ProviderStatus(
+                kind,
+                name,
+                "CONFIGURED",
+                "Claude (Anthropic) — API key ada di .env backend. Berbayar per token; dicatat di Finance.",
+            )
+        return ProviderStatus(
+            kind, name, "NOT_CONFIGURED", "ANTHROPIC_API_KEY belum diisi di .env backend."
+        )
+    if kind == "ai" and name == "ollama":
+        return ProviderStatus(
+            kind, name, "LOCAL", "Ollama di komputer ini (OLLAMA_BASE_URL). Tanpa biaya, tanpa key."
+        )
     if name not in SUPPORTED_PROVIDERS.get(kind, set()):
         key_note = "API key tersedia" if has_api_key else "API key belum diisi"
         return ProviderStatus(
