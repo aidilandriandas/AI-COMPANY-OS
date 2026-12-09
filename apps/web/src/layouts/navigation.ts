@@ -22,7 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "studio", label: "Website & Startup", icon: "◇", phase: 9, path: "/studio", permission: "missions:read" },
   { key: "approval", label: "Approval Center", icon: "✓", phase: 8, path: "/approvals", permission: "missions:read" },
   { key: "publishing", label: "Publishing Center", icon: "↑", phase: 8, path: "/publishing", permission: "missions:read" },
-  { key: "analytics", label: "Analytics Center", icon: "◔", phase: 10 },
+  { key: "analytics", label: "Analytics Center", icon: "◔", phase: 10, path: "/analytics", permission: "missions:read" },
   { key: "finance", label: "Finance & Budget", icon: "¤", phase: 10, path: "/finance", permission: "missions:read" },
   { key: "integrations", label: "Integrations & Tools", icon: "⚙", phase: 10 },
   { key: "users", label: "Users & Access", icon: "☺", phase: 2, path: "/users", permission: "users:read" },

@@ -36,11 +36,13 @@ export function DailyBarChart({
   label,
   format,
   testId = "daily-chart",
+  range = "30 hari terakhir",
 }: {
   data: DailyPoint[];
   label: string;
   format: (value: number) => string;
   testId?: string;
+  range?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const [asTable, setAsTable] = useState(false);
@@ -59,7 +61,7 @@ export function DailyBarChart({
   return (
     <div className="space-y-2" data-testid={testId}>
       <div className="flex items-center justify-between text-xs text-slate-400">
-        <span>{label} — 30 hari terakhir</span>
+        <span>{label} — {range}</span>
         <button className="text-indigo-300 hover:underline" onClick={() => setAsTable((v) => !v)} data-testid={`${testId}-toggle`}>
           {asTable ? "Tampilkan grafik" : "Tampilkan tabel"}
         </button>
@@ -85,7 +87,7 @@ export function DailyBarChart({
         </div>
       ) : (
         <div className="relative">
-          <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={`${label} per hari, 30 hari terakhir`}>
+          <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={`${label} per hari, ${range}`}>
             {ticks.map((t) => {
               const y = pad.top + plotH - (t / max) * plotH;
               return (
@@ -104,7 +106,7 @@ export function DailyBarChart({
               return (
                 <g key={d.day}>
                   {h > 0 && <path d={barPath(x, y, barW, h)} fill={SERIES_1} opacity={hover === null || hover === i ? 1 : 0.55} />}
-                  {(data.length - 1 - i) % 7 === 0 && (
+                  {(data.length - 1 - i) % Math.max(1, Math.ceil(data.length / 5)) === 0 && (
                     <text x={x + barW / 2} y={height - 8} textAnchor="middle" fontSize="10" fill="#94a3b8">
                       {shortDay(d.day)}
                     </text>

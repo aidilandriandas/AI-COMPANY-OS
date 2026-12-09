@@ -7,6 +7,7 @@ import { AuditLogPage } from "./pages/AuditLogPage";
 import { BrainPage } from "./pages/BrainPage";
 import { DashboardRoute } from "./pages/DashboardRoute";
 import { FinancePage } from "./pages/FinancePage";
+import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { EmployeesPage } from "./pages/EmployeesPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -165,6 +166,14 @@ export function AppRoutes() {
           element={
             <RequirePermission permission="missions:read">
               <StudioPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="analytics"
+          element={
+            <RequirePermission permission="missions:read">
+              <AnalyticsPage />
             </RequirePermission>
           }
         />

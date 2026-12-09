@@ -183,6 +183,7 @@ describe("Autentikasi & dashboard", () => {
     expect(screen.getByTestId("nav-publishing").tagName).toBe("A");
     expect(screen.getByTestId("nav-studio").tagName).toBe("A");
     expect(screen.getByTestId("nav-finance").tagName).toBe("A");
+    expect(screen.getByTestId("nav-analytics").tagName).toBe("A");
     expect(screen.getByTestId("nav-library").tagName).toBe("A");
     expect(screen.getByTestId("nav-production").tagName).toBe("A");
     expect(screen.getByTestId("nav-workflow").tagName).toBe("A");

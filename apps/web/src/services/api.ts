@@ -59,6 +59,8 @@ import type {
   ContentTools,
   ProjectDetail,
   CostRecordRow,
+  AnalyticsOverview,
+  AnalyticsReportRecord,
   EmployeeBudget,
   FinancePeriod,
   FinanceReport,
@@ -449,6 +451,15 @@ export const api = {
       ),
     disconnect: (platform: string) =>
       request<PublishingChannel>(`/api/v1/publishing/channels/${platform}/disconnect`, { method: "POST" }),
+  },
+
+  analytics: {
+    overview: (days: number, mission_id?: string | null) =>
+      request<AnalyticsOverview>(`/api/v1/analytics/overview?${queryString({ days, mission_id })}`),
+    reports: (mission_id?: string | null) =>
+      request<AnalyticsReportRecord[]>(`/api/v1/analytics/reports?${queryString({ mission_id })}`),
+    createReport: (days: number, mission_id?: string | null) =>
+      request<AnalyticsReportRecord>("/api/v1/analytics/reports", { method: "POST", body: { days, mission_id: mission_id ?? null } }),
   },
 
   finance: {

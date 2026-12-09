@@ -1452,3 +1452,71 @@ export interface EmployeeBudget {
   spent_today: number;
   spent_month: number;
 }
+
+// ---------------------------------------------------------------------------- Phase 10: Analytics Center
+
+export interface AnalyticsRecommendation {
+  id: string;
+  severity: "good" | "info" | "warning";
+  title: string;
+  detail: string;
+  evidence: Record<string, unknown>;
+  method: string;
+}
+
+export interface PlatformStats {
+  platform: string;
+  total: number;
+  mock: number;
+  by_status: Record<string, number>;
+  published: number;
+  failed: number;
+  manual: number;
+  success_rate: number | null;
+}
+
+export interface AnalyticsOverview {
+  period: { start: string; end: string; days: number };
+  mission_id: string | null;
+  outputs: {
+    total: number;
+    by_kind: Record<string, number>;
+    by_status: Record<string, number>;
+    versions: number;
+    revisions: number;
+    qc_failed: number;
+    qc_avg: number | null;
+  };
+  reviews: {
+    decided: number;
+    approved: number;
+    revision_requested: number;
+    rejected: number;
+    approval_rate: number | null;
+    revision_rate: number | null;
+    pending: number;
+  };
+  publishing: { platforms: PlatformStats[]; published: number; failed: number; mock: number; api_connected: string[] };
+  runs: { by_status: Record<string, number>; succeeded: number; failed: number; failure_rate: number | null; avg_seconds: number | null };
+  cost: { total: number; tokens: number; calls: number; mock_calls: number };
+  series: { day: string; outputs: number; published: number; failed_runs: number }[];
+  by_mission: { mission_id: string; name: string; slug: string; status: string; outputs: number; published: number; failed_runs: number; cost: number }[];
+  external: { connected: boolean; note: string };
+  recommendations: AnalyticsRecommendation[];
+  method: string;
+  method_label: string;
+}
+
+export interface AnalyticsReportRecord {
+  id: string;
+  created_at: string | null;
+  mission_id: string | null;
+  period_start: string;
+  period_end: string;
+  method: string;
+  method_label: string;
+  summary: Record<string, unknown>;
+  recommendations: AnalyticsRecommendation[];
+  brain_path: string;
+  created_by_label: string;
+}

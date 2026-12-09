@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from backend.app.api.admin_routes import router as admin_router
+from backend.app.api.analytics_routes import router as analytics_router
 from backend.app.api.auth_routes import router as auth_router
 from backend.app.api.brain_routes import router as brain_router
 from backend.app.api.company_routes import router as company_router
@@ -234,6 +235,7 @@ def create_app() -> FastAPI:
     app.include_router(project_router)
     app.include_router(publishing_router)
     app.include_router(finance_router)
+    app.include_router(analytics_router)
     app.include_router(realtime_router)
     return app
 

@@ -25,6 +25,7 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   "/approvals": { title: "Approval Center", subtitle: "Review paket video / situs, checklist, lalu Setujui / Revisi / Tolak — approval terikat hash file" },
   "/publishing": { title: "Publishing Center", subtitle: "Jadwal upload, akun platform (OAuth resmi), mode manual, dan status publikasi" },
   "/studio": { title: "Website & Startup Studio", subtitle: "Situs statis, artikel bersumber, dokumen startup, kode MVP, deploy & promosi (approval R3)" },
+  "/analytics": { title: "Analytics Center", subtitle: "Statistik nyata per misi & platform, rekomendasi berbasis aturan, dan pelajaran ke Brain" },
   "/finance": { title: "Finance & Budget", subtitle: "Token, pemakaian API, biaya per misi / agent / output, dan batas anggaran harian / bulanan" },
   "/account": { title: "Akun Saya", subtitle: "Password dan sesi login" },
 };
