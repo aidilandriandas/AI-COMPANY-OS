@@ -22,12 +22,12 @@ from backend.app.schemas.dashboard import (
     SafetyStatus,
 )
 from backend.app.schemas.mission import KillSwitchOut
+from backend.app.services import budget
 from backend.app.services.policy import KILL_SWITCH_LEVELS, kill_switch_state
 from backend.app.services.runtime_settings import effective_settings
 
-_PENDING_METRICS: tuple[tuple[str, str, int, str], ...] = (
-    ("cost_today", "Biaya Hari Ini", 10, "Pencatatan biaya & Budget Engine dibangun di Phase 10."),
-)
+# Semua metrik dashboard sudah punya sumber data nyata sejak Phase 10.
+_PENDING_METRICS: tuple[tuple[str, str, int, str], ...] = ()
 
 
 def build_dashboard_summary(
@@ -80,6 +80,9 @@ def build_dashboard_summary(
     videos_ready = db.scalar(videos_stmt) or 0
 
     active = sum(c for s, c in status_counts.items() if s != "archived")
+    cost_today = budget.spent(
+        db, since=budget.period_start(settings, "daily"), mission_id=mission.id if mission else None
+    )
     metrics = [
         Metric(
             key="missions",
@@ -119,6 +122,13 @@ def build_dashboard_summary(
             value=videos_ready,
             available=True,
             note="Lolos QC (≥ 85, tanpa hard-fail). Tonton di Content & Asset Library; approval di Phase 8.",
+        ),
+        Metric(
+            key="cost_today",
+            label="Biaya Hari Ini (USD)",
+            value=round(float(cost_today), 4),
+            available=True,
+            note="Dari buku besar biaya (Finance & Budget). Provider MOCK/lokal tercatat dengan biaya 0.",
         ),
     ] + [
         Metric(key=key, label=label, value=None, available=False, available_in_phase=phase, note=note)

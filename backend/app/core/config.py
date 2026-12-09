@@ -17,7 +17,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 APP_VERSION = "0.8.0"
-CURRENT_PHASE = 9
+CURRENT_PHASE = 10
 
 INSECURE_SECRET_VALUES = {"", "change-me", "changeme", "secret", "dev-secret"}
 
@@ -153,12 +153,16 @@ class Settings(BaseSettings):
     # --- Budget ---
     daily_budget_limit: float | None = None
     monthly_budget_limit: float | None = None
+    #: batas biaya per output (satu versi artefak), USD; kosong = tanpa batas
+    output_budget_limit: float | None = None
 
     # --- Logging ---
     log_level: str = "INFO"
     log_dir: str = "./logs"
 
-    @field_validator("storage_max_gb", "daily_budget_limit", "monthly_budget_limit", mode="before")
+    @field_validator(
+        "storage_max_gb", "daily_budget_limit", "monthly_budget_limit", "output_budget_limit", mode="before"
+    )
     @classmethod
     def _empty_to_none(cls, value: object) -> object:
         if isinstance(value, str) and value.strip() == "":

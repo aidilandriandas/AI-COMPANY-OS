@@ -11,8 +11,10 @@ from backend.app.models.content import (
     QualityCheck,
     ResearchSource,
 )
+from backend.app.models.finance import AnalyticsReport, AnalyticsSnapshot, CostRecord
 from backend.app.models.identity import Permission, Role, User, UserSession, role_permissions, user_roles
 from backend.app.models.mission import Mission, MissionKpi, MissionTemplate
+from backend.app.models.office import Meeting, MeetingParticipant, MeetingTurn, OfficeLayout, StandupReport
 from backend.app.models.orchestration import EmployeeMessage, OfficeEvent, TaskRun
 from backend.app.models.policy import ActionRequest, AutonomyPolicy, SystemSetting
 from backend.app.models.publishing import (
@@ -23,8 +25,18 @@ from backend.app.models.publishing import (
     PublishingChannel,
     PublishJob,
 )
+from backend.app.models.system import BackupRecord
 
 __all__ = [
+    "AnalyticsReport",
+    "AnalyticsSnapshot",
+    "BackupRecord",
+    "CostRecord",
+    "Meeting",
+    "MeetingParticipant",
+    "MeetingTurn",
+    "OfficeLayout",
+    "StandupReport",
     "Approval",
     "MetadataRevision",
     "Notification",

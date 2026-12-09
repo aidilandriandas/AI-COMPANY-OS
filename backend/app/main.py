@@ -23,6 +23,7 @@ from backend.app.api.auth_routes import router as auth_router
 from backend.app.api.brain_routes import router as brain_router
 from backend.app.api.company_routes import router as company_router
 from backend.app.api.content_routes import router as content_router
+from backend.app.api.finance_routes import router as finance_router
 from backend.app.api.mission_routes import router as mission_router
 from backend.app.api.orchestration_routes import router as orchestration_router
 from backend.app.api.project_routes import router as project_router
@@ -232,6 +233,7 @@ def create_app() -> FastAPI:
     app.include_router(content_router)
     app.include_router(project_router)
     app.include_router(publishing_router)
+    app.include_router(finance_router)
     app.include_router(realtime_router)
     return app
 

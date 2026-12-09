@@ -1376,3 +1376,79 @@ export interface TrafficReport {
   analytics_connected: boolean;
   note: string;
 }
+
+// ---------------------------------------------------------------------------- Phase 10: Finance & Budget
+
+export type FinancePeriod = "daily" | "monthly" | "all";
+
+export interface CostBreakdownRow {
+  key: string;
+  label: string;
+  calls: number;
+  tokens: number;
+  cost: number;
+  mock: boolean;
+  artifact_id?: string;
+}
+
+export interface BudgetLimitStatus {
+  scope: "global" | "mission" | "employee" | "output";
+  label: string;
+  period: string;
+  limit: number;
+  spent: number;
+  remaining: number;
+  ratio: number;
+  exhausted: boolean;
+}
+
+export interface FinanceReport {
+  period: FinancePeriod;
+  since: string | null;
+  currency: string;
+  calls: number;
+  mock_calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  total_cost: number;
+  by_mission: CostBreakdownRow[];
+  by_employee: CostBreakdownRow[];
+  by_kind: CostBreakdownRow[];
+  by_provider: CostBreakdownRow[];
+  by_output: CostBreakdownRow[];
+  series: { day: string; cost: number; tokens: number; calls: number }[];
+  limits: BudgetLimitStatus[];
+  global_limits: { daily: number | null; monthly: number | null; output: number | null };
+  note: string;
+}
+
+export interface CostRecordRow {
+  id: string;
+  created_at: string;
+  kind: string;
+  provider: string;
+  model: string;
+  purpose: string;
+  employee: string;
+  mission_id: string | null;
+  input_tokens: number;
+  output_tokens: number;
+  units: number;
+  unit_label: string;
+  cost: number;
+  is_mock: boolean;
+}
+
+export interface EmployeeBudget {
+  id: string;
+  name: string;
+  title: string;
+  mission_id: string | null;
+  provider: string;
+  model: string;
+  mock: boolean;
+  budget_daily: number | null;
+  budget_monthly: number | null;
+  spent_today: number;
+  spent_month: number;
+}

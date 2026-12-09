@@ -58,6 +58,10 @@ import type {
   ContentSummary,
   ContentTools,
   ProjectDetail,
+  CostRecordRow,
+  EmployeeBudget,
+  FinancePeriod,
+  FinanceReport,
   ProjectInput,
   ProjectKind,
   ProjectSummary,
@@ -445,6 +449,21 @@ export const api = {
       ),
     disconnect: (platform: string) =>
       request<PublishingChannel>(`/api/v1/publishing/channels/${platform}/disconnect`, { method: "POST" }),
+  },
+
+  finance: {
+    report: (period: FinancePeriod, mission_id?: string | null) =>
+      request<FinanceReport>(`/api/v1/finance/report?${queryString({ period, mission_id })}`),
+    records: (mission_id?: string | null, limit = 100) =>
+      request<CostRecordRow[]>(`/api/v1/finance/records?${queryString({ mission_id, limit })}`),
+    employees: (mission_id?: string | null) =>
+      request<EmployeeBudget[]>(`/api/v1/finance/employees?${queryString({ mission_id })}`),
+    setGlobal: (body: { daily: number | null; monthly: number | null; output: number | null }) =>
+      request<{ daily: number | null; monthly: number | null; output: number | null }>("/api/v1/finance/limits/global", { method: "PUT", body }),
+    setMission: (id: string, body: { daily: number | null; monthly: number | null; total: number | null }) =>
+      request<{ daily: number | null; monthly: number | null; total: number | null }>(`/api/v1/finance/limits/missions/${id}`, { method: "PUT", body }),
+    setEmployee: (id: string, body: { daily: number | null; monthly: number | null }) =>
+      request<{ daily: number | null; monthly: number | null }>(`/api/v1/finance/limits/employees/${id}`, { method: "PUT", body }),
   },
 
   notifications: {

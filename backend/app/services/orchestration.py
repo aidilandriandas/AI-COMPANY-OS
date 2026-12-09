@@ -45,7 +45,7 @@ from backend.app.models import (
 )
 from backend.app.models.orchestration import ACTIVE_RUN_STATUSES
 from backend.app.realtime.events import emit
-from backend.app.services import content, run_queue
+from backend.app.services import budget, content, run_queue
 from backend.app.services.actors import audit, require_human
 from backend.app.services.audit import RequestContext
 from backend.app.services.brain.context import build_context
@@ -407,6 +407,19 @@ class _StepRunner:
         outputs = list(state.get("outputs") or [])
         index = len(outputs)
         provider, model = employee.provider, employee.model
+        # Budget Engine: pekerjaan berbiaya yang belum dimulai tidak dijalankan bila batas tercapai.
+        # Provider MOCK / alat lokal gratis selalu lolos (tidak berbiaya).
+        verdict = budget.check(
+            db,
+            self.settings,
+            provider=provider,
+            mission=mission,
+            employee=employee,
+            artifact_version_id=task.artifact_version_id,
+        )
+        if not verdict.ok:
+            db.commit()  # simpan notifikasi
+            raise StopRequested(verdict.reason)
         llm = get_chat_model(provider, model)  # provider asli belum ada → ProviderUnavailable
         previous_provider = (outputs[-1]["provider"], outputs[-1]["model"]) if outputs else None
         switched = previous_provider is not None and previous_provider != (provider, model)
@@ -495,6 +508,20 @@ class _StepRunner:
                 system=employee.system_prompt, prompt=prompt, purpose=step["purpose"], subject=task.title
             )
             tokens = result.input_tokens + result.output_tokens
+            budget.record_safely(
+                db,
+                kind="llm",
+                provider=provider,
+                model=model,
+                purpose=step["purpose"],
+                mission_id=mission.id,
+                employee_id=employee.id,
+                run_id=run.id,
+                artifact_version_id=task.artifact_version_id,
+                input_tokens=result.input_tokens,
+                output_tokens=result.output_tokens,
+                cost=result.cost,
+            )
             summary = result.text
             if inbox:
                 summary += f"\n(Instruksi Manager dibaca: {inbox_count}.)"
@@ -663,6 +690,9 @@ def _finish_paused(db: Session, run_id: uuid.UUID, reason: str, *, level: str = 
         task.status = "waiting"
     db.flush()
     _refresh_employee_idle(db, employee, f"Dijeda: {task.title if task else ''}")
+    if employee is not None and employee.status == "idle" and reason.startswith("Menunggu budget"):
+        employee.status = "waiting"  # AI Office: ikon jam pasir (menunggu budget)
+        employee.status_message = reason[:500]
     db.commit()
     emit(
         db,

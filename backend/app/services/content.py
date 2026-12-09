@@ -46,6 +46,7 @@ from backend.app.models import (
 )
 from backend.app.models.orchestration import ACTIVE_RUN_STATUSES, TaskRun
 from backend.app.realtime.events import emit
+from backend.app.services import budget
 from backend.app.services.actors import audit, require_human
 from backend.app.services.audit import RequestContext
 from backend.app.services.brain import index as brain_index
@@ -835,6 +836,18 @@ def _voice(db, settings, mission, artifact, version, workdir, employee) -> str: 
             employee=employee,
             duration=timing["duration"],
         )
+    budget.record_safely(
+        db,
+        kind="tts",
+        provider="mock" if voice.mock else voice.provider,
+        model=voice.label[:128],
+        purpose="voice",
+        mission_id=mission.id,
+        employee_id=employee.id,
+        artifact_version_id=version.id,
+        units=float(result["total_seconds"]),
+        unit_label="dtk audio",
+    )
     mock = " — MOCK: nada sintetis, BUKAN ucapan" if voice.mock else ""
     scenes, total = len(result["timings"]), result["total_seconds"]
     return f"Voice over {voice.label}{mock}: {scenes} adegan, total {total:.1f} dtk."
@@ -917,6 +930,18 @@ def _edit(db, settings, mission, artifact, version, workdir, employee) -> str:  
         is_mock=bool(version.voice.get("mock")),
         employee=employee,
         duration=probe["duration"],
+    )
+    budget.record_safely(
+        db,
+        kind="render",
+        provider="ffmpeg",
+        model=settings.render_preset,
+        purpose="render",
+        mission_id=mission.id,
+        employee_id=employee.id,
+        artifact_version_id=version.id,
+        units=elapsed,
+        unit_label="dtk render",
     )
     version.video_sha256 = asset.sha256
     version.duration_seconds = probe["duration"]

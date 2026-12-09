@@ -20,6 +20,7 @@ from backend.app.core.config import Settings
 from backend.app.models import AiEmployee, EmployeeMessage, Mission, Task, TaskRun
 from backend.app.models.orchestration import ACTIVE_RUN_STATUSES
 from backend.app.realtime.events import emit
+from backend.app.services import budget
 from backend.app.services.actors import audit, require_human
 from backend.app.services.audit import RequestContext
 from backend.app.services.brain.service import BrainActor, BrainConflict, BrainNotFound, BrainService
@@ -201,11 +202,28 @@ def send_message(
                 "Catatan: eksekusi publikasi/deploy nyata belum tersedia di versi ini."
             )
     else:
+        mission_row = db.get(Mission, employee.mission_id) if employee.mission_id else None
+        verdict = budget.check(
+            db, settings, provider=employee.provider, mission=mission_row, employee=employee
+        )
         try:
-            reply_text = (
-                get_chat_model(employee.provider, employee.model)
-                .generate(system=employee.system_prompt, prompt=text, purpose="reply", subject=text[:120])
-                .text
+            if not verdict.ok:
+                raise ProviderUnavailable(verdict.reason)
+            result = get_chat_model(employee.provider, employee.model).generate(
+                system=employee.system_prompt, prompt=text, purpose="reply", subject=text[:120]
+            )
+            reply_text = result.text
+            budget.record_safely(
+                db,
+                kind="llm",
+                provider=employee.provider,
+                model=employee.model,
+                purpose="reply",
+                mission_id=employee.mission_id,
+                employee_id=employee.id,
+                input_tokens=result.input_tokens,
+                output_tokens=result.output_tokens,
+                cost=result.cost,
             )
         except ProviderUnavailable as exc:
             reply_text = f"(Balasan otomatis tidak tersedia: {exc}) Pesan tetap masuk inbox tugas."

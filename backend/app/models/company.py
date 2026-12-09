@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -13,6 +14,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -22,7 +24,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
-EMPLOYEE_STATUSES = ("active", "idle", "working", "waiting", "error", "disabled")
+EMPLOYEE_STATUSES = ("active", "idle", "working", "waiting", "error", "disabled", "meeting")
 EXECUTIVE_ROLES = ("ceo", "operations", "brain_keeper")
 PLAN_STATUSES = ("proposed", "approved", "rejected", "superseded")
 TASK_STATUSES = ("todo", "assigned", "in_progress", "waiting", "done", "failed", "cancelled")
@@ -59,6 +61,10 @@ class AgentTemplate(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint(f"key {CODE_CHECK}", name="key_format"),
         CheckConstraint("max_risk_level IN ('R0', 'R1', 'R2', 'R3', 'R4', 'R5')", name="max_risk_valid"),
+        CheckConstraint(
+            "(budget_daily IS NULL OR budget_daily >= 0) AND (budget_monthly IS NULL OR budget_monthly >= 0)",
+            name="budget_non_negative",
+        ),
     )
 
     key: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
@@ -118,6 +124,9 @@ class AiEmployee(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     status_message: Mapped[str] = mapped_column(Text, nullable=False, default="")
     brain_path: Mapped[str] = mapped_column(String(255), nullable=False)
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: batas biaya per agent (Phase 10); NULL = tanpa batas khusus agent
+    budget_daily: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    budget_monthly: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
 
     department: Mapped[Department | None] = relationship(lazy="joined")
     template: Mapped[AgentTemplate | None] = relationship(lazy="joined")

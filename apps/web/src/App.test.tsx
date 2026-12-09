@@ -40,7 +40,8 @@ const summary: DashboardSummary = {
   metrics: [
     { key: "missions", label: "Misi Aktif", value: 2, available: true, available_in_phase: null, note: "" },
     { key: "approval_queue", label: "Menunggu Keputusan", value: 0, available: true, available_in_phase: null, note: "" },
-    { key: "cost_today", label: "Biaya Hari Ini", value: null, available: false, available_in_phase: 10, note: "" },
+    { key: "cost_today", label: "Biaya Hari Ini (USD)", value: 0, available: true, available_in_phase: null, note: "" },
+    { key: "future", label: "Fitur Mendatang", value: null, available: false, available_in_phase: 11, note: "" },
   ],
   mission_status_counts: { draft: 1, planning: 0, waiting_approval: 0, running: 1, paused: 0, completed: 0, archived: 0 },
   missions: [],
@@ -111,7 +112,8 @@ describe("Autentikasi & dashboard", () => {
     await waitFor(() => expect(screen.getByTestId("status-ai_provider-badge")).toHaveTextContent("MOCK"));
     expect(screen.getByTestId("safety-review")).toHaveTextContent("AKTIF (terkunci)");
     expect(screen.getByTestId("metric-approval_queue")).toHaveTextContent("0");
-    expect(screen.getByTestId("metric-cost_today")).toHaveTextContent("Tersedia di Phase 10");
+    expect(screen.getByTestId("metric-cost_today")).toHaveTextContent("0");
+    expect(screen.getByTestId("metric-future")).toHaveTextContent("Tersedia di Phase 11");
     expect(screen.getByTestId("status-count-running")).toHaveTextContent("1");
     expect(screen.getByTestId("dashboard-scope")).toHaveTextContent("Semua Misi");
     expect(screen.getByTestId("user-menu")).toHaveTextContent("Boss");
@@ -180,6 +182,7 @@ describe("Autentikasi & dashboard", () => {
     expect(screen.getByTestId("nav-approval").tagName).toBe("A");
     expect(screen.getByTestId("nav-publishing").tagName).toBe("A");
     expect(screen.getByTestId("nav-studio").tagName).toBe("A");
+    expect(screen.getByTestId("nav-finance").tagName).toBe("A");
     expect(screen.getByTestId("nav-library").tagName).toBe("A");
     expect(screen.getByTestId("nav-production").tagName).toBe("A");
     expect(screen.getByTestId("nav-workflow").tagName).toBe("A");
