@@ -60,6 +60,10 @@
 | Misi | Teks misi berisi rahasia ditolak; catatan Brain misi tidak menimpa catatan yang sudah ada |
 | `.gitignore` | Pola data lokal (`/brain/`, `/logs/`) di-anchor ke root; tes otomatis memastikan kode sumber tidak ikut ter-ignore |
 
+| Pratinjau situs (Phase 9) | HTML hasil AI dilayani di path bertanda tangan HMAC berumur pendek dengan CSP `sandbox; default-src 'none'` + iframe `sandbox=""`: tidak ada skrip, tidak bisa membaca sesi/token dashboard. Path divalidasi, file dibaca dari bundle; `/media` juga diberi CSP sandbox |
+| Situs & kode (Phase 9) | JSON-LD di-escape (`<`, `>`, `&`); QA hard-fail bila ada skrip pihak ketiga atau pola rahasia/API key di file situs; brief berisi rahasia ditolak; git MVP lokal tanpa remote |
+| Deploy & promosi (Phase 9) | R3: hanya setelah approval terikat SHA-256 `site.zip` + hash teks promosi; validasi ulang sebelum deploy; `NETLIFY_AUTH_TOKEN` hanya di `.env` backend (disensor di log, tidak pernah di respons/`VITE_`); posting tanpa URL online diblokir (tidak ada tautan palsu) |
+
 ## Belum diterapkan (fase berikutnya)
 
 - Pembatasan laju (rate limit) per IP di level reverse proxy, 2FA untuk Manager — dipertimbangkan sebelum production.

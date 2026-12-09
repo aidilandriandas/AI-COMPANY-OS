@@ -98,6 +98,13 @@ dan restart backend + worker. YouTube sungguhan: ikuti [PUBLISHING.md](PUBLISHIN
 `git pull`, jalankan ulang setup (atau `uv sync` + `uv run alembic upgrade head`) agar migrasi `0008` dan dependency
 `cryptography` terpasang.
 
+**Website & Startup (Phase 9):** menu **Website & Startup** (`/studio`). Buat misi dari template *Website + Growth*
+atau *Startup Builder* di Mission Center, approve rencana, lalu buat proyek di Studio. Kode MVP startup di-commit ke
+repository git lokal dan dites dengan Node.js (`node --test`; instal Node.js LTS — sudah dibutuhkan untuk dashboard).
+Deploy sungguhan ke Netlify: isi `NETLIFY_AUTH_TOKEN` di `.env` lalu restart backend; tanpa token, deploy memakai MOCK
+atau manual (unduh ZIP). Lihat [WEBSITE_STARTUP.md](WEBSITE_STARTUP.md). Setelah `git pull`, jalankan
+`uv run alembic upgrade head` (migrasi `0009`).
+
 ## 4. Membuka Brain di Obsidian
 
 1. Buka Obsidian → **Open folder as vault**.

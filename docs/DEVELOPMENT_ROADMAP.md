@@ -10,9 +10,9 @@ Setiap fase baru dimulai **setelah disetujui Manager**. Rincian setiap fase: [MA
 | 4 | Manager Dashboard & Mission Core: navigasi, Mission Switcher, Mission Center, Settings, Policy Engine dasar, Kill Switch | ✅ Selesai |
 | 5 | AI Employee & Template System, Mission Builder, AI Office v1 | ✅ Selesai |
 | 6 | AI Orchestration (LangGraph, checkpoint, handoff, queue, retry), event real-time, AI Office v2 | ✅ Selesai |
-| 7 | Mission Content Factory: research, creative, voice, visual, subtitle, FFmpeg, QC + **Content & Asset Library** | ✅ Selesai (menunggu persetujuan) |
-| 8 | Approval & Publishing: Review Package, approval terikat hash, auto upload setelah approval, OAuth, Manual Publishing Mode | ⏳ |
-| 9 | Mission Startup Builder & Website + Growth | ⏳ |
+| 7 | Mission Content Factory: research, creative, voice, visual, subtitle, FFmpeg, QC + **Content & Asset Library** | ✅ Selesai |
+| 8 | Approval & Publishing: Review Package, approval terikat hash, auto upload setelah approval, OAuth, Manual Publishing Mode | ✅ Selesai |
+| 9 | Mission Startup Builder & Website + Growth: situs statis + SEO, artikel bersumber, dokumen startup, MVP di git + test, deploy (approval R3), promosi terjadwal | ✅ Selesai (menunggu persetujuan) |
 | 10 | Analytics, Brain Explorer lanjutan, AI Office v3, budget, Tauri + installer Windows & paket Linux (.deb/AppImage), monitoring, backup | ⏳ |
 
 ## Hasil Phase 1
@@ -168,3 +168,31 @@ Rincian: [PUBLISHING.md](PUBLISHING.md).
 Ditunda: integrasi resmi TikTok/Instagram/Facebook (butuh audit/review aplikasi di platform masing-masing); uji
 YouTube dengan akun Google sungguhan (butuh kredensial OAuth Manager); multi-akun per platform; biaya nyata (Phase 10).
 
+## Hasil Phase 9
+
+Rincian: [WEBSITE_STARTUP.md](WEBSITE_STARTUP.md).
+
+- Database (migrasi `0009`): jenis artefak `website`/`startup`, jenis aset `page`, `site_bundle`, `og_image`,
+  `document`, `code_bundle`, `report`; tabel `hosted_sites` (provider mock/netlify/manual, URL, deploy terakhir);
+  kanal publishing `netlify`.
+- **Website + Growth** (7 tahap, template misi v3 + Fact Checker): riset → cek fakta → rencana situs & SEO → tulis artikel
+  (hanya fakta bersumber) → build situs statis (HTML semantik, CSS, tanpa JS pihak ketiga, sitemap/robots/RSS/JSON-LD,
+  gambar OG Pillow) → QA (fakta 25, konten 20, SEO 20, teknis 20, aksesibilitas 15; hard-fail) → posting promosi.
+- **Startup Builder** (9 tahap): riset pasar → cek fakta → validasi (heuristik berlabel) → business plan → PRD →
+  kode MVP (vanilla JS) di **repository git lokal** + **test otomatis `node --test`** → landing page → test → pitch.
+- **Website & Startup Studio** (`/studio`): alat yang jujur (MOCK, git, Node, Netlify), form brief, pratinjau situs di
+  iframe ter-sandbox lewat URL bertanda tangan HMAC + CSP `sandbox`, tab halaman/dokumen/kode MVP/fakta/QA/promosi/aset/
+  deploy & trafik/versi, produksi ulang (versi baru), arsip, unduh ZIP situs & kode MVP.
+- **Approval R3**: paket review situs di Approval Center (pratinjau, halaman, dokumen, MVP, teks promosi yang bisa
+  diedit), approval terikat SHA-256 `site.zip` (ZIP deterministik + manifest) + hash teks promosi.
+- **Deploy**: adapter MOCK (tanpa URL), **Netlify API resmi** (token hanya di `.env` backend), dan manual (ZIP + URL
+  wajib). **Promosi terjadwal**: X/LinkedIn/Facebook Page/Instagram (MOCK/manual); `{url}` diisi URL situs saat posting,
+  menunggu deploy selesai, diblokir bila tidak ada URL online.
+- Laporan trafik jujur: riwayat deploy/posting nyata; analitik belum terhubung ("TIDAK dikarang").
+- Perbaikan keamanan: JSON-LD di-escape (`<`, `>`, `&`) agar teks brief tidak bisa menutup `<script>`.
+- Tes: 237 tes backend, 60 tes frontend, 10 tes E2E (termasuk website → approval → deploy manual → promosi MOCK, dan
+  startup → dokumen → MVP git + node test).
+
+Ditunda: penulis/riset berbasis LLM dan pencarian web nyata; API resmi X/LinkedIn/Meta (butuh aplikasi developer +
+review platform); uji Netlify dengan akun sungguhan; analitik trafik & Search Console (Phase 10); checklist situs yang
+bisa diedit dari Settings.

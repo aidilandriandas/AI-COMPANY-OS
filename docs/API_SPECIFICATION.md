@@ -248,6 +248,29 @@ Baca = `missions:read`; keputusan & edit metadata = `approval:decide` (hanya man
 Tipe notifikasi: `approval.review_requested`, `approval.expired`, `approval.invalidated`, `publish.succeeded`,
 `publish.failed`, `publish.blocked`; semua keputusan & upload tercatat di audit log.
 
+## Website & Startup Studio (Phase 9)
+
+Baca = `missions:read`; buat/produksi ulang/arsip = `missions:manage`. Deploy & posting hanya lewat Approval Center +
+Publishing (Phase 8). Rincian alur: [WEBSITE_STARTUP.md](WEBSITE_STARTUP.md).
+
+| Method | Path | Keterangan |
+|---|---|---|
+| GET | `/api/v1/projects/tools` | Status alat: builder, penulis (MOCK), git, Node, Netlify terkonfigurasi (bool, tanpa token), storage |
+| GET | `/api/v1/projects?kind=website|startup&mission_id=&include_archived=` | Daftar proyek + `site_url` online terakhir |
+| POST | `/api/v1/missions/{id}/projects` | Brief (`kind`, `name`, `tagline`, `base_url`, `articles[{title, facts[]}]` / `problem`, `solution`, `audience`, `features[]`, `facts[]`, `platforms`). Misi harus berjalan dengan template yang cocok → `409`; input tidak valid / rahasia → `422` |
+| GET | `/api/v1/projects/{id}?version=` | Detail (konten Phase 7 + `project`: halaman, file situs + hash, artikel, dokumen, validasi, PRD, MVP, situs ter-hosting) |
+| POST | `/api/v1/projects/{id}/reproduce` \| `/archive` | Produksi ulang (`{"note"}` → versi baru) / arsip |
+| GET | `/api/v1/projects/{id}/preview-url?version=` | URL pratinjau bertanda tangan berumur pendek |
+| GET | `/api/v1/sites/{version_id}/{sig}/{path}` | File situs (publik, dibuktikan tanda tangan). Header CSP `sandbox`, `X-Content-Type-Options: nosniff` |
+| GET | `/api/v1/projects/{id}/documents/{name}` | Teks dokumen startup (Markdown) |
+| GET | `/api/v1/projects/{id}/mvp/{path}` | Kode sumber MVP (teks) |
+| GET | `/api/v1/projects/{id}/report` | Riwayat deploy & posting; `analytics_connected=false` + catatan bahwa trafik tidak dikarang |
+
+Perubahan Phase 8 untuk jenis baru: `ReviewPackage.project`, `ReviewBrief.kind`; kanal punya `kind`
+(`video`/`deploy`/`social`) dan `netlify_configured`; `POST /publishing/channels/website/connect` menerima
+`{"adapter": "netlify"}` (token diverifikasi `GET /user`; belum dikonfigurasi → `409`); paket manual punya `kind`,
+`site_url`, `url_missing`; `mark-published` untuk job `website` **wajib** `url`.
+
 ## CLI administrasi
 
 ```bash

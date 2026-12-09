@@ -184,6 +184,16 @@ File media **tidak** disimpan di database — hanya metadata + hash; isi ada di 
 Status `artifacts`/`artifact_versions` ditambah `approved`, `published`, `rejected` (downgrade memetakan kembali ke
 `ready_for_review`).
 
+## Website & Startup (Phase 9, migrasi `0009_website_startup`)
+
+| Tabel / kolom | Isi | Catatan |
+|---|---|---|
+| `artifacts.kind` | + `website`, `startup` | CHECK diperluas |
+| `media_assets.kind` | + `page`, `site_bundle`, `og_image`, `document`, `code_bundle`, `report` | |
+| `artifact_versions.video_sha256` | SHA-256 **file utama**: MP4 (video) atau `site.zip` (website/startup) | Nama kolom historis, lihat ADR 54 |
+| `hosted_sites` | `artifact_id`, `provider` (mock/netlify/manual), `external_site_id`, `site_name`, `url`, `last_deploy_id`, `last_deployed_at` | Satu situs per artefak + provider; deploy berikutnya memakai situs yang sama |
+| `publishing_channels.adapter` | + `netlify` | Token Netlify tidak disimpan di database (hanya `.env`) |
+
 ## Konvensi
 
 - UUID primary key, `created_at`/`updated_at` timestamptz, foreign key + index eksplisit, constraint `CHECK`.

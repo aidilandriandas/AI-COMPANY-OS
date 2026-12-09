@@ -77,6 +77,9 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | kosong | OAuth client Google (Web application). **Rahasia, hanya `.env` backend.** Lihat [PUBLISHING.md](PUBLISHING.md) |
 | | `OAUTH_REDIRECT_BASE_URL` | `http://127.0.0.1:8000` | Basis redirect URI: `<nilai>/api/v1/publishing/oauth/youtube_shorts/callback` |
 | | `FRONTEND_BASE_URL` | `http://127.0.0.1:5173` | Tujuan kembali setelah OAuth |
+| Website & Startup (Phase 9) | `NETLIFY_AUTH_TOKEN` | kosong | Personal Access Token Netlify untuk deploy situs lewat API resmi. **Rahasia, hanya `.env` backend** (disensor di log, tidak pernah ke frontend). Kosong = deploy MOCK / manual. Lihat [WEBSITE_STARTUP.md](WEBSITE_STARTUP.md) |
+| | `NETLIFY_API_BASE` | `https://api.netlify.com/api/v1` | Basis API Netlify |
+| | `NETLIFY_DEPLOY_TIMEOUT_SECONDS` | `180` | Batas tunggu deploy sampai status `ready` |
 | | `KILL_SWITCH` | `false` | `true` = Kill Switch global ON yang **tidak bisa dimatikan dari dashboard**. Manager juga bisa menyalakan Kill Switch dari Settings tanpa restart |
 | AI Office | `OFFICE_*` | lihat `.env.example` | Dipakai mulai Phase 5 |
 | Workers | `MAX_CONCURRENT_WORKERS` / `MAX_CONCURRENT_RENDER_JOBS` | `2` / `1` | `MAX_CONCURRENT_WORKERS` = concurrency worker Celery |

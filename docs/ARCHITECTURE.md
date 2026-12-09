@@ -155,6 +155,24 @@ worker ─▶ _claim (NO KEY UPDATE SKIP LOCKED) ─▶ validate_before_upload �
 | API | `backend/app/api/publishing_routes.py` |
 | UI | `pages/ApprovalCenterPage.tsx`, `pages/PublishingCenterPage.tsx`, `components/notifications/NotificationBell.tsx` |
 
+## Yang dibangun di Phase 9
+
+```
+Studio ─▶ POST /missions/{id}/projects ─▶ projects.create_project ─▶ artifact (website|startup) + versi + Task per tahap
+runtime Phase 6 (langkah `produce`) ─▶ content.produce_step ─▶ projects.HANDLERS[kind][stage]
+   ─▶ ai_engine/web (writer · builder · audit · startup · mvp · promo · bundle) ─▶ storage/websites|startups/…/v<N>/
+QA lulus ─▶ publishing.open_review (Phase 8, video_sha256 = SHA-256 site.zip) ─▶ Approval Center (pratinjau situs)
+approve ─▶ job "website" (mock | netlify | manual) ─▶ record_deploy → hosted_sites ─▶ lepas job promosi `{url}`
+```
+
+| Komponen | Lokasi |
+|---|---|
+| Mesin web & startup (fungsi murni) | `ai_engine/web/` |
+| Gambar OG, git MVP, adapter hosting (MOCK, Netlify) | `integrations/web/` |
+| Service proyek (produksi, pratinjau bertanda tangan, deploy) | `backend/app/services/projects.py` |
+| API | `backend/app/api/project_routes.py` |
+| UI | `pages/StudioPage.tsx`, `components/projects/ProjectParts.tsx` (+ Approval/Publishing Center) |
+
 ## Keputusan arsitektur (ADR singkat)
 
 1. **Backend dijalankan dari root repository** (`uvicorn backend.app.main:app`) agar paket `backend`,
@@ -262,3 +280,21 @@ worker ─▶ _claim (NO KEY UPDATE SKIP LOCKED) ─▶ validate_before_upload �
     multi-instance penjadwal perlu dipindah ke Celery beat dengan kunci terdistribusi (Phase 10).
 52. **Klaim baris memakai `FOR NO KEY UPDATE SKIP LOCKED`**: event yang menulis FK ke baris yang sama memegang kunci
     `FOR KEY SHARE`; `FOR UPDATE` akan bentrok dan `SKIP LOCKED` melewati run/job yang baru dibuat.
+53. **Website & startup memakai ulang `artifacts`/`artifact_versions`** (jenis baru), bukan tabel baru: Approval Center,
+    publishing, versi, QC, dan Library sudah teruji; satu alur review untuk semua jenis konten.
+54. **Kolom `video_sha256` dipakai ulang untuk SHA-256 file utama** (`PRIMARY_ASSET`: video → MP4, website/startup →
+    `site.zip`). Mengganti nama kolom berarti migrasi besar + perubahan API Phase 8 tanpa manfaat fungsional; nama kolom
+    didokumentasikan di sini dan di [DATABASE_DESIGN.md](DATABASE_DESIGN.md).
+55. **Bundle situs deterministik** (urutan entri & timestamp tetap, manifest SHA-256 per file + tree hash): build ulang
+    dari input sama menghasilkan hash sama, dan satu byte berubah membatalkan approval.
+56. **Pratinjau situs lewat path bertanda tangan** (`/sites/{version}/{sig}/{path}`), bukan query string, agar tautan
+    relatif di HTML situs tetap jalan; dilayani dengan CSP `sandbox` + iframe `sandbox=""` sehingga HTML situs tidak
+    pernah berjalan satu origin dengan dashboard.
+57. **Situs statis tanpa framework** (HTML + CSS, tanpa JS pihak ketiga): bisa di-hosting di mana saja (ZIP manual atau
+    Netlify), cepat, mudah diaudit tanpa browser. Kode MVP vanilla JS + `node --test` agar tes jalan tanpa `npm install`.
+58. **Repository git MVP lokal per versi** (penulis tetap `noreply@aicos.local`, tanpa remote): kode bisa dibuka/di-clone
+    Manager; push ke GitHub sengaja tidak otomatis (tindakan eksternal).
+59. **Netlify sebagai satu-satunya adapter hosting API di Phase 9**: API deploy ZIP resmi & sederhana, token Personal
+    Access Token cukup di `.env` backend; adapter lain bisa ditambah di `integrations/web/hosting/`.
+60. **Promosi bergantung pada deploy di level job** (jadwal ulang / blokir / dilepas saat deploy tercatat), bukan
+    merangkai approval terpisah: satu keputusan Manager mencakup situs + teks promosi yang sama-sama terikat hash.

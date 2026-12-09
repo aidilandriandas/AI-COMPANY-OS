@@ -5,7 +5,7 @@ startup, website + promosi, dll.), memiliki **Brain** (otak permanen kompatibel 
 (kantor virtual), dan **Human Manager** yang memegang kendali penuh. Setiap upload **wajib direview dan
 di-approve Manager** — aturan ini terkunci.
 
-> **Status: Phase 8 — Approval Center & Publishing selesai** (menunggu persetujuan untuk Phase 9).
+> **Status: Phase 9 — Startup Builder & Website + Growth selesai** (menunggu persetujuan untuk Phase 10).
 > Yang sudah berjalan: backend FastAPI, dashboard React, PostgreSQL 16 + pgvector, Redis 7, health check,
 > logging dengan penyensoran rahasia, login Manager, JWT + sesi, RBAC, audit log append-only, dan
 > **Brain**: vault Markdown kompatibel Obsidian dengan riwayat versi Git, indeks & pencarian (keyword + semantik),
@@ -20,9 +20,19 @@ di-approve Manager** — aturan ini terkunci.
 > **Content & Asset Library** (naskah & metadata masih template MOCK); dan **Approval & Publishing**: Review Package
 > di **Approval Center** (tonton, tanda waktu, checklist wajib, edit metadata, Setujui/Revisi/Tolak — approval terikat
 > SHA-256 video + hash metadata, kedaluwarsa), **Publishing Center** (jadwal, batas harian, jendela waktu, OAuth YouTube
-> resmi, Manual Publishing Mode, adapter MOCK untuk uji), validasi ulang sebelum upload, notifikasi.
+> resmi, Manual Publishing Mode, adapter MOCK untuk uji), validasi ulang sebelum upload, notifikasi; dan
+> **Website & Startup Studio**: tim AI membangun situs statis + SEO (sitemap, RSS, OG), artikel hanya dari fakta bersumber,
+> dokumen startup (riset pasar, validasi, business plan, PRD, pitch), **kode MVP di repository git + test `node --test`**,
+> landing page, dan posting promosi — pratinjau situs ter-sandbox, approval R3 terikat SHA-256 bundle situs, deploy
+> **Netlify API resmi** / manual / MOCK, promosi terjadwal memakai URL situs yang online (penulis masih template MOCK).
 > Berjalan di **Windows dan Linux**. Fitur lain dibangun bertahap (lihat
 > [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)).
+
+| Website & Startup Studio | Paket review situs |
+|---|---|
+| ![Studio](docs/images/phase9-website-preview.png) | ![Approval situs](docs/images/phase9-approval-site.png) |
+
+Website & Startup: [docs/WEBSITE_STARTUP.md](docs/WEBSITE_STARTUP.md).
 
 | Approval Center | Publishing Center |
 |---|---|
