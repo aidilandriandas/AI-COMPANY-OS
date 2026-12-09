@@ -1520,3 +1520,76 @@ export interface AnalyticsReportRecord {
   brain_path: string;
   created_by_label: string;
 }
+
+// ---------------------------------------------------------------------------- Phase 10: Brain Explorer lanjutan
+
+export interface BrainGraphNode {
+  id: string;
+  title: string;
+  type: string;
+  mission: string | null;
+  pinned: boolean;
+  locked: boolean;
+  archived: boolean;
+  trust: string;
+  degree: number;
+}
+
+export interface BrainGraph {
+  nodes: BrainGraphNode[];
+  edges: { source: string; target: string }[];
+  total_notes: number;
+  truncated: boolean;
+}
+
+export interface BrainAnswer {
+  question: string;
+  answer: string;
+  citations: { n: number; path: string; title: string; trust: string; excerpt: string }[];
+  provider: string;
+  mock: boolean;
+  note: string;
+}
+
+export interface MindSnapshot {
+  id: string;
+  created_at: string | null;
+  purpose: string;
+  agent: string | null;
+  mission: string | null;
+  task_path: string | null;
+  provider: string | null;
+  model: string | null;
+  token_budget: number;
+  token_estimate: number;
+  sections: { key: string; title: string; tokens: number; items: { path: string; title: string; trust: string; reason: string }[] }[];
+  content?: string;
+}
+
+export interface InboxItem {
+  path: string;
+  title: string;
+  status: string;
+  target: string | null;
+  agent: string | null;
+  created: string | null;
+  decided_by: string | null;
+}
+
+export interface TimelineEntry {
+  commit: string;
+  short: string;
+  author: string;
+  date: string;
+  message: string;
+  files: string[];
+  file_count: number;
+}
+
+export interface KeeperResult {
+  path: string;
+  changes: number;
+  stale: number;
+  duplicates: number;
+  inbox: number;
+}

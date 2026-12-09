@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { AskPanel } from "../components/brain/AskPanel";
 import { ContextPanel } from "../components/brain/ContextPanel";
+import { GraphPanel } from "../components/brain/GraphPanel";
+import { InboxPanel } from "../components/brain/InboxPanel";
+import { MindPanel } from "../components/brain/MindPanel";
+import { TimelinePanel } from "../components/brain/TimelinePanel";
 import { FileTree, type TreeFilter } from "../components/brain/FileTree";
 import { HealthPanel } from "../components/brain/HealthPanel";
 import { HistoryPanel } from "../components/brain/HistoryPanel";
@@ -13,7 +18,7 @@ import { api } from "../services/api";
 import { useAuthStore } from "../stores/authStore";
 import type { BrainFacets, BrainHealth, BrainNote, BrainTreeNode } from "../types/api";
 
-type Tab = "note" | "search" | "health" | "context";
+type Tab = "note" | "search" | "ask" | "graph" | "mind" | "inbox" | "timeline" | "health" | "context";
 type NoteMode = "view" | "edit" | "new" | "history";
 
 const NEW_NOTE_TEMPLATE = "---\ntags: []\n---\n# Judul catatan\n\nTulis isi di sini. Tautkan catatan lain dengan [[nama-catatan]].\n";
@@ -57,6 +62,8 @@ export function BrainPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const canReadMissions = useAuthStore((s) => s.can("missions:read"));
 
   const loadTree = useCallback(async () => {
     try {
@@ -159,6 +166,54 @@ export function BrainPage() {
     }
   }
 
+  async function onFlags(flags: { pinned?: boolean; locked?: boolean; archived?: boolean }) {
+    if (!note) return;
+    setError(null);
+    try {
+      const r = await api.brain.flags({ path: note.path, base_hash: note.content_hash, ...flags });
+      setNotice(r.changes.length ? `Diperbarui: ${r.changes.join(", ")}.` : "Tidak ada perubahan.");
+      await loadNote(note.path);
+      await loadTree();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function onExport() {
+    setBusy("export");
+    setError(null);
+    try {
+      const { blob, filename } = await api.brain.exportZip();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      setNotice(`Ekspor ZIP siap (${filename}). Ekstrak lalu buka folder brain/ sebagai vault Obsidian.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onKeeper() {
+    setBusy("keeper");
+    setError(null);
+    try {
+      const r = await api.brain.runKeeper();
+      setNotice(
+        `Brain Keeper: ${r.changes} perubahan 24 jam, ${r.inbox} usulan menunggu, ${r.stale} catatan usang, ${r.duplicates} duplikat. Ringkasan: ${r.path}`,
+      );
+      await loadTree();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const tabClass = (t: Tab) =>
     `rounded-lg px-3 py-1.5 text-sm ${tab === t ? "bg-indigo-500/15 text-indigo-200" : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"}`;
 
@@ -192,6 +247,16 @@ export function BrainPage() {
               {syncing ? "Menyinkronkan…" : "Sinkronkan"}
             </Button>
           )}
+          {canWrite && (
+            <Button onClick={() => void onKeeper()} disabled={busy !== null} data-testid="run-keeper" title="Ringkasan harian Brain Keeper ke 07-daily/">
+              {busy === "keeper" ? "Brain Keeper…" : "Brain Keeper"}
+            </Button>
+          )}
+          {canWrite && (
+            <Button onClick={() => void onExport()} disabled={busy !== null} data-testid="export-zip" title="Unduh seluruh vault sebagai ZIP (kompatibel Obsidian)">
+              {busy === "export" ? "Mengekspor…" : "Export ZIP"}
+            </Button>
+          )}
         </div>
         {facets && (
           <div className="grid gap-1.5">
@@ -216,6 +281,23 @@ export function BrainPage() {
           </button>
           <button type="button" className={tabClass("search")} onClick={() => setTab("search")}>
             Cari
+          </button>
+          <button type="button" className={tabClass("ask")} onClick={() => setTab("ask")}>
+            Ask the Brain
+          </button>
+          <button type="button" className={tabClass("graph")} onClick={() => setTab("graph")}>
+            Graph
+          </button>
+          {canReadMissions && (
+            <button type="button" className={tabClass("mind")} onClick={() => setTab("mind")}>
+              Agent Mind
+            </button>
+          )}
+          <button type="button" className={tabClass("inbox")} onClick={() => setTab("inbox")}>
+            Memory Inbox
+          </button>
+          <button type="button" className={tabClass("timeline")} onClick={() => setTab("timeline")}>
+            Timeline
           </button>
           <button type="button" className={tabClass("health")} onClick={() => { setTab("health"); void loadHealth(); }}>
             Brain Health
@@ -254,6 +336,7 @@ export function BrainPage() {
             }}
             onHistory={() => setMode("history")}
             onDelete={() => void onDelete()}
+            onFlags={canWrite ? (f) => void onFlags(f) : undefined}
           />
         )}
         {tab === "note" && mode === "edit" && note && (
@@ -290,6 +373,16 @@ export function BrainPage() {
         )}
         {tab === "health" && (health ? <HealthPanel health={health} onOpenNote={openNote} /> : <p className="text-sm text-slate-500">Memuat…</p>)}
         {tab === "context" && <ContextPanel onOpenNote={openNote} />}
+        {tab === "ask" && <AskPanel mission={filter.mission || undefined} onOpenNote={openNote} />}
+        {tab === "graph" && <GraphPanel mission={filter.mission || undefined} onOpenNote={openNote} />}
+        {tab === "mind" && <MindPanel onOpenNote={openNote} />}
+        {tab === "inbox" && <InboxPanel canWrite={canWrite} onOpenNote={openNote} onChanged={() => void loadTree()} />}
+        {tab === "timeline" && <TimelinePanel mission={filter.mission || undefined} onOpenNote={openNote} />}
+        {filter.mission && ["ask", "graph", "timeline"].includes(tab) && (
+          <p className="text-xs text-slate-500" data-testid="mission-memory-hint">
+            Mission Memory: tampilan dibatasi ke misi {filter.mission} (filter misi di panel kiri).
+          </p>
+        )}
       </section>
     </div>
   );

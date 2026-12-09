@@ -59,6 +59,12 @@ import type {
   ContentTools,
   ProjectDetail,
   CostRecordRow,
+  BrainAnswer,
+  BrainGraph,
+  InboxItem,
+  KeeperResult,
+  MindSnapshot,
+  TimelineEntry,
   AnalyticsOverview,
   AnalyticsReportRecord,
   EmployeeBudget,
@@ -192,6 +198,16 @@ async function requestText(path: string): Promise<{ text: string; filename: stri
   const disposition = response.headers.get("content-disposition") ?? "";
   const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "export.txt";
   return { text: await response.text(), filename };
+}
+
+/** Unduhan biner (mis. ZIP) dengan header Authorization — token tidak pernah ditaruh di URL. */
+async function requestBlob(path: string): Promise<{ blob: Blob; filename: string }> {
+  let response = await rawRequest(path, {});
+  if (response.status === 401 && (await refreshSession())) response = await rawRequest(path, {});
+  if (!response.ok) throw await toApiError(response);
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? "download.bin";
+  return { blob: await response.blob(), filename };
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -525,5 +541,24 @@ export const api = {
     health: () => request<BrainHealth>("/api/v1/brain/health"),
     context: (body: BrainContextRequest) =>
       request<BrainContext>("/api/v1/brain/context", { method: "POST", body }),
+    graph: (params: { mission?: string; type?: string; limit?: number } = {}) =>
+      request<BrainGraph>(`/api/v1/brain/graph?${queryString(params)}`),
+    ask: (question: string, mission?: string) =>
+      request<BrainAnswer>("/api/v1/brain/ask", { method: "POST", body: { question, mission: mission || null } }),
+    mind: (agent: string) => request<MindSnapshot[]>(`/api/v1/brain/mind?${queryString({ agent })}`),
+    mindSnapshot: (id: string) => request<MindSnapshot>(`/api/v1/brain/mind/${id}`),
+    inbox: (include_resolved = false) =>
+      request<InboxItem[]>(`/api/v1/brain/inbox?${queryString({ include_resolved: include_resolved || undefined })}`),
+    resolveInbox: (path: string, approve: boolean, note = "") =>
+      request<{ path: string; status: string; applied_to: string | null }>("/api/v1/brain/inbox/resolve", {
+        method: "POST",
+        body: { path, approve, note },
+      }),
+    flags: (body: { path: string; base_hash: string; pinned?: boolean; locked?: boolean; archived?: boolean }) =>
+      request<{ path: string; content_hash: string; changes: string[] }>("/api/v1/brain/note/flags", { method: "POST", body }),
+    timeline: (params: { limit?: number; mission?: string } = {}) =>
+      request<TimelineEntry[]>(`/api/v1/brain/timeline?${queryString(params)}`),
+    exportZip: () => requestBlob("/api/v1/brain/export"),
+    runKeeper: () => request<KeeperResult>("/api/v1/brain/keeper/run", { method: "POST" }),
   },
 };

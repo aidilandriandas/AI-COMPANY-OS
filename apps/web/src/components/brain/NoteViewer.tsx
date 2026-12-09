@@ -29,9 +29,12 @@ interface Props {
   onEdit: () => void;
   onHistory: () => void;
   onDelete: () => void;
+  /** Pin / Lock / Archive (Manager). */
+  onFlags?: (flags: { pinned?: boolean; locked?: boolean; archived?: boolean }) => void;
 }
 
-export function NoteViewer({ note, onOpenNote, onCreateFromLink, onEdit, onHistory, onDelete }: Props) {
+export function NoteViewer({ note, onOpenNote, onCreateFromLink, onEdit, onHistory, onDelete, onFlags }: Props) {
+  const archived = note.frontmatter.status === "archived";
   const props = Object.entries(note.frontmatter).filter(([k]) => !HIDDEN_PROPS.has(k));
   const hasSecrets = note.secret_findings.length > 0;
   return (
@@ -52,6 +55,7 @@ export function NoteViewer({ note, onOpenNote, onCreateFromLink, onEdit, onHisto
             )}
             {note.locked && <span className="text-[11px] text-slate-400">🔒 terkunci</span>}
             {note.pinned && <span className="text-[11px] text-slate-400">📌 pinned</span>}
+            {archived && <span className="text-[11px] text-slate-400" data-testid="archived-badge">🗄 arsip (tidak masuk konteks agent)</span>}
           </div>
           <h2 className="text-xl font-semibold text-slate-100">{note.title}</h2>
           <p className="font-mono text-xs text-slate-500">{note.path}</p>
@@ -69,6 +73,19 @@ export function NoteViewer({ note, onOpenNote, onCreateFromLink, onEdit, onHisto
             >
               Open in Obsidian
             </a>
+            {onFlags && !hasSecrets && (
+              <>
+                <Button onClick={() => onFlags({ pinned: !note.pinned })} data-testid="flag-pin">
+                  {note.pinned ? "Lepas pin" : "Pin"}
+                </Button>
+                <Button onClick={() => onFlags({ locked: !note.locked })} data-testid="flag-lock">
+                  {note.locked ? "Buka kunci" : "Kunci"}
+                </Button>
+                <Button onClick={() => onFlags({ archived: !archived })} data-testid="flag-archive">
+                  {archived ? "Aktifkan lagi" : "Arsipkan"}
+                </Button>
+              </>
+            )}
             {note.can_edit && (
               <Button variant="danger" onClick={onDelete}>
                 Hapus (Forget)
