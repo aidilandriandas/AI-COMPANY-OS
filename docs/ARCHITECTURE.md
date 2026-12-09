@@ -115,6 +115,28 @@ Manager ─▶ POST /tasks/{id}/run ─▶ task_runs (queued) ─▶ Celery "aic
 | API | `backend/app/api/orchestration_routes.py` |
 | UI | `pages/ProductionPage.tsx`, `WorkflowPage.tsx`, `OfficePage.tsx`, `office/HandoffLayer.tsx`, `components/orchestration/`, `services/realtime.ts` |
 
+## Yang dibangun di Phase 7
+
+```
+Manager ─▶ POST /missions/{id}/content ─▶ artifacts + artifact_versions + 9 tugas (tasks.artifact_version_id)
+                                          │  orkestrator Phase 6: context ─▶ produce (tool) ─▶ review ─▶ handoff
+ riset ─▶ cek fakta ─▶ naskah ─▶ voice (Piper/eSpeak NG) ─▶ visual (Pillow) ─▶ subtitle (SRT/ASS)
+       ─▶ render FFmpeg (MP4 1080×1920) ─▶ QC (ffprobe, loudness, black frame, skor) ─▶ metadata per platform
+                                          │
+       storage/videos/<misi>/<konten>/v<N>/ · media_assets (sha256) · Brain 01-missions/<misi>/content/
+                                          │
+       Content & Asset Library ◀── GET /media/{id}?sig=… (URL bertanda tangan, Range)
+```
+
+| Komponen | Lokasi |
+|---|---|
+| Fungsi murni: riset, cek fakta, naskah, subtitle, metadata, QC | `ai_engine/content/` |
+| FFmpeg, TTS lokal, visual Pillow, pipeline file | `integrations/media/` |
+| Service produksi, handler tiap tahap, URL bertanda tangan | `backend/app/services/content.py` |
+| API | `backend/app/api/content_routes.py` |
+| UI | `pages/LibraryPage.tsx`, `components/content/ContentParts.tsx` |
+| Font (DejaVu, lisensi bebas) | `assets/fonts/` |
+
 ## Keputusan arsitektur (ADR singkat)
 
 1. **Backend dijalankan dari root repository** (`uvicorn backend.app.main:app`) agar paket `backend`,
@@ -190,3 +212,21 @@ Manager ─▶ POST /tasks/{id}/run ─▶ task_runs (queued) ─▶ Celery "aic
     keduanya berlabel MOCK. Provider/model dibaca ulang sebelum setiap langkah.
 38. **Instruksi berisiko dari chat diperlakukan sebagai permintaan agent** ke Policy Engine (bukan perintah langsung),
     sehingga Talk to Employee tidak bisa menjadi jalan pintas melewati approval.
+39. **TTS lokal gratis sebagai default (`TTS_PROVIDER=auto`)**: Piper (bila modelnya diisi) → eSpeak NG → MOCK.
+    Tanpa biaya & API key, berjalan di Windows/Linux; MOCK (nada) selalu berlabel dan diberi penalti QC.
+40. **Visual prosedural dengan Pillow** (gradien, bentuk, teks, font DejaVu) agar semua aset orisinal dan berlisensi
+    jelas (`owned-generated`); judul mengecil otomatis agar muat utuh, elipsis hanya bila tetap terlalu panjang.
+41. **FFmpeg dipanggil sebagai proses dengan path relatif** (cwd = folder versi) di dalam filter
+    (`subtitles=`, `fontsdir=`), karena path absolut Windows (`C:\…`) merusak sintaks filtergraph.
+42. **Tahap produksi = langkah `produce` (jenis `tool`) di graph Phase 6**, bukan pipeline terpisah: retry,
+    checkpoint, pause/kill switch, event real-time, dan AI Office berlaku sama. Alat tidak terpasang = gagal
+    permanen (tanpa retry sia-sia) dengan pesan cara memasang.
+43. **Auto-continue dibatasi per kelompok** (versi konten yang sama, atau tugas biasa saja) agar menyelesaikan satu
+    tahap tidak ikut menjalankan tugas lain di misi yang sama.
+44. **Media dialirkan lewat URL bertanda tangan HMAC berumur pendek**: `<video src>` tidak bisa mengirim header
+    Authorization, dan token sesi tidak boleh masuk URL. Tanda tangan terikat ke satu aset + waktu kedaluwarsa.
+45. **Penulis naskah tidak pernah mengarang fakta**: hanya klaim berstatus `verified` (URL http/https atau catatan
+    Brain tepercaya) yang boleh dipakai; klaim penting tanpa sumber = hard-fail QC.
+46. **Kode media di `integrations/media/` (adapter alat eksternal: FFmpeg, TTS, Pillow) + `ai_engine/content/` (logika
+    murni)**, bukan di `media_engine/` dari kerangka MASTER_PROMPT: mengikuti pola fase sebelumnya (adapter provider di
+    `integrations/`), sehingga mengganti TTS/renderer cukup menambah adapter. Folder kosong `media_engine/` tidak dipakai.

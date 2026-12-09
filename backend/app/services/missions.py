@@ -328,6 +328,14 @@ def change_status(
         mission.completed_at = now
     elif target == "archived":
         mission.archived_at = now
+    if target in ("archived", "completed"):
+        from backend.app.services import content  # impor lokal: content sudah mengimpor modul ini
+
+        content.close_for_mission(
+            db,
+            mission,
+            reason="Dibatalkan: misi " + ("diarsipkan." if target == "archived" else "diselesaikan."),
+        )
     db.commit()
     record_event(
         action=f"mission.{action}",

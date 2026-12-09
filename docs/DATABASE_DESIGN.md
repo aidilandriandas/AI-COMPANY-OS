@@ -156,6 +156,20 @@ Seed: permission `missions:read` untuk manager, operator, viewer.
 | `missions.workflow` / `workflow_version` | JSONB tahap workflow misi (diisi saat rencana di-approve) + versi untuk deteksi konflik edit | Kolom baru; data lama di-backfill dari rencana yang sudah di-approve |
 | `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` | State graph LangGraph per run (`thread_id` = ID run) | Dibuat `PostgresSaver.setup()`; **tidak** dikelola Alembic |
 
+## Tabel Content Factory (Phase 7, migrasi `0007_content_factory`)
+
+| Tabel | Isi | Catatan |
+|---|---|---|
+| `artifacts` | Satu konten (video) per misi: `mission_id`, `kind`, `title`, `slug`, `topic`, `brief` JSONB, `platforms`, `status` (CHECK: producing, qc_failed, ready_for_review, failed, cancelled, archived), `current_version`, `brain_path`, `archived_at` | Unique (`mission_id`, `slug`) |
+| `artifact_versions` | Setiap produksi = versi baru: `version`, `status` (+ `superseded`), `stage`, `storage_dir`, `revision_note`, `script` & `voice` & `platform_metadata` JSONB, `metadata_hash`, `video_sha256`, durasi/lebar/tinggi/ukuran, `qc_score`/`qc_passed`, `last_error`, `completed_at` | Unique (`artifact_id`, `version`) |
+| `media_assets` | File per versi: `kind` (video, preview, voice, voice_scene, visual, thumbnail, subtitle_srt, subtitle_ass, script, metadata), `path` relatif `storage/videos`, `sha256`, `size_bytes`, `mime`, `origin`, `license`, `provider`, `is_mock`, `producer_employee_id`, `meta` | Unique (`version_id`, `path`). Hash dipakai untuk approval terikat file di Phase 8 |
+| `research_sources` | Sumber riset per versi: `key`, `title`, `url`, `kind` (brief/brain), `trust`, `note_path` | |
+| `fact_claims` | Klaim per versi: `text`, `source_key`, `important`, `status` (verified/unverified/rejected), `confidence`, `method`, `reason`, `used_in_script` | Hanya `verified` boleh masuk naskah |
+| `quality_checks` | Hasil QC: `total`, `passed`, `hard_fail`, `scores`, `hard_fails`, `findings`, `measurements` (ffprobe, loudness, black frame) | |
+| `tasks.artifact_version_id` | FK ke `artifact_versions` (`ON DELETE SET NULL`, index) | Mengikat 9 tugas tahap produksi ke versinya; urutan tahap & auto-continue dihitung per versi |
+
+File media **tidak** disimpan di database — hanya metadata + hash; isi ada di `storage/videos/<misi>/<konten>/v<N>/`.
+
 ## Konvensi
 
 - UUID primary key, `created_at`/`updated_at` timestamptz, foreign key + index eksplisit, constraint `CHECK`.
@@ -165,5 +179,5 @@ Seed: permission `missions:read` untuk manager, operator, viewer.
 
 ## Rencana tabel berikutnya
 
-Tabel domain lain (jobs, artifacts, approvals, publishing, dll.) dibuat pada fase
+Tabel domain lain (approvals, publishing, analytics, dll.) dibuat pada fase
 yang membangun fiturnya — lihat [MASTER_PROMPT.md](MASTER_PROMPT.md) Bagian 8.

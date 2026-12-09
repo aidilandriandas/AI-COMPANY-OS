@@ -78,5 +78,5 @@ test("Mission Builder, Employee Center, dan AI Office", async ({ page }) => {
   await page.getByTestId("mission-action-pause").click();
   await expect(detail.getByTestId("mission-status")).toHaveText("Dijeda");
   await page.getByTestId("mission-action-archive").click();
-  await expect(page.getByText(/diarsipkan/)).toBeVisible();
+  await expect(page.getByText(`Misi “${name}” diarsipkan.`)).toBeVisible();
 });

@@ -18,7 +18,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "office", label: "AI Office", icon: "▦", phase: 5, path: "/office", permission: "missions:read" },
   { key: "production", label: "Production Monitor", icon: "▶", phase: 6, path: "/production", permission: "missions:read" },
   { key: "brain", label: "Brain Explorer", icon: "✺", phase: 3, path: "/brain", permission: "brain:read" },
-  { key: "library", label: "Content & Assets", icon: "▤", phase: 7 },
+  { key: "library", label: "Content & Assets", icon: "▤", phase: 7, path: "/library", permission: "missions:read" },
   { key: "approval", label: "Approval Center", icon: "✓", phase: 8 },
   { key: "publishing", label: "Publishing Center", icon: "↑", phase: 8 },
   { key: "analytics", label: "Analytics Center", icon: "◔", phase: 10 },

@@ -39,6 +39,7 @@ from backend.app.services import missions as mission_service
 from backend.app.services import policy as policy_service
 from backend.app.services import runtime_settings
 from backend.app.services.audit import RequestContext
+from integrations.llm.registry import provider_status
 
 router = APIRouter(prefix="/api/v1")
 
@@ -485,6 +486,8 @@ def _settings_out(db: Session, settings: Settings, current: CurrentUser) -> Sett
             value=getattr(settings, f"{name}_provider"),
             note="MOCK — tanpa biaya, tidak terhubung ke layanan nyata."
             if getattr(settings, f"{name}_provider") == "mock"
+            else provider_status(name, getattr(settings, f"{name}_provider")).detail
+            if name == "tts"
             else "Kredensial disimpan di backend, tidak pernah dikirim ke dashboard.",
         )
         for name, label in (

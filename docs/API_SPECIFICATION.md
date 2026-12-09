@@ -202,6 +202,24 @@ Tipe event: `run.queued`, `run.started`, `run.step`, `run.succeeded`, `run.faile
 `run.recovered`, `task.handoff`, `approval.requested`, `approval.granted`, `approval.rejected`, `provider.switched`,
 `message.received`, `message.replied`, `employee.disabled`, `workflow.updated`.
 
+## Content Factory & Content & Asset Library (Phase 7)
+
+Baca = `missions:read`; buat/produksi ulang/arsip = `missions:manage` (hanya manusia; aktor agent ditolak).
+
+| Method | Path | Keterangan |
+|---|---|---|
+| GET | `/api/v1/content/tools` | Status jujur alat produksi: FFmpeg (versi), TTS (provider, label, `mock`), penulis naskah/metadata (MOCK), pencarian (MOCK), preset render, ukuran `storage/videos`, daftar platform |
+| GET | `/api/v1/content?mission_id=&status=&include_archived=` | Daftar konten + ringkasan versi terbaru (status, tahap, QC, durasi, thumbnail) |
+| POST | `/api/v1/missions/{id}/content` | `{"title", "topic"?, "angle"?, "facts": [{"claim", "source_url"?, "source_title"?, "important"?}], "platforms"?, "start"?}` → `201`. Misi harus `running` & template Content Factory; tim produksi harus lengkap (`422` menyebut peran yang kurang); URL wajib http/https; rahasia di brief ditolak; judul ganda → `409` |
+| GET | `/api/v1/content/{id}?version=` | Detail: brief, naskah, voice, metadata per platform, sumber, klaim, QC, aset (+ lisensi & MOCK), progres 9 tahap, daftar versi |
+| POST | `/api/v1/content/{id}/reproduce` | `{"note"?}` → versi baru (lama menjadi `superseded` bila belum lulus). Versi terakhir masih diproduksi → `409` |
+| POST | `/api/v1/content/{id}/archive` | Arsipkan; tugas terbuka dibatalkan. Masih ada run aktif → `409` |
+| GET | `/api/v1/content/assets/{asset_id}/url?download=` | URL media bertanda tangan berumur pendek → `{"url", "expires_at"}` |
+| GET | `/api/v1/media/{asset_id}?sig=<exp>.<mac>&download=` | File media (mendukung `Range` → `206`). **Tanpa header Authorization**: akses dibuktikan tanda tangan HMAC-SHA256 untuk `asset_id` + waktu kedaluwarsa (`MEDIA_URL_TTL_SECONDS`, default 900). Tanda tangan salah/kedaluwarsa/aset lain → `403`. `download=1` → `Content-Disposition: attachment` |
+
+Tipe event baru: `content.created`, `content.qc_failed`, `content.ready`.
+Mengarsipkan/menyelesaikan misi membatalkan produksi yang belum selesai.
+
 ## CLI administrasi
 
 ```bash

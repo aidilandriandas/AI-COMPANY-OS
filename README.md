@@ -5,7 +5,7 @@ startup, website + promosi, dll.), memiliki **Brain** (otak permanen kompatibel 
 (kantor virtual), dan **Human Manager** yang memegang kendali penuh. Setiap upload **wajib direview dan
 di-approve Manager** — aturan ini terkunci.
 
-> **Status: Phase 6 — AI Orchestration, real-time & AI Office v2 selesai** (menunggu persetujuan untuk Phase 7).
+> **Status: Phase 7 — Content Factory + Content & Asset Library selesai** (menunggu persetujuan untuk Phase 8).
 > Yang sudah berjalan: backend FastAPI, dashboard React, PostgreSQL 16 + pgvector, Redis 7, health check,
 > logging dengan penyensoran rahasia, login Manager, JWT + sesi, RBAC, audit log append-only, dan
 > **Brain**: vault Markdown kompatibel Obsidian dengan riwayat versi Git, indeks & pencarian (keyword + semantik),
@@ -14,9 +14,20 @@ di-approve Manager** — aturan ini terkunci.
 > angka nyata, **Policy Engine** R0–R5 (R3/R5 terkunci), **Kill Switch** global & per misi, **Settings**; **Employee Center** + Agent Template Library (ekspor/impor
 > YAML/JSON), **Mission Builder** (AI CEO — planner MOCK — menyusun rencana, Manager approve), tugas; **runtime agent nyata**
 > (LangGraph + checkpoint, antrean Celery, retry, pause/resume, handoff, approval R3), **WebSocket real-time**,
-> **AI Office v2**, **Production Monitor**, **Workflow Studio**, dan **Talk to Employee** (provider AI masih MOCK).
+> **AI Office v2**, **Production Monitor**, **Workflow Studio**, **Talk to Employee**; dan **Content Factory**:
+> tim AI memproduksi video pendek 9:16 sendiri — cek fakta, naskah, **suara lokal (eSpeak NG/Piper)**, visual orisinal,
+> subtitle, **render FFmpeg** MP4 1080×1920, QC berbobot, metadata per platform — yang bisa ditonton & diunduh di
+> **Content & Asset Library** (naskah & metadata masih template MOCK, belum ada upload).
 > Berjalan di **Windows dan Linux**. Fitur lain dibangun bertahap (lihat
 > [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)).
+
+| Content & Asset Library | Pemutar video + progres tim produksi |
+|---|---|
+| ![Library](docs/images/phase7-library.png) | ![Player](docs/images/phase7-player.png) |
+| **QC berbobot** | **Fakta & sumber** |
+| ![QC](docs/images/phase7-qc.png) | ![Fakta](docs/images/phase7-facts.png) |
+
+Content Factory: [docs/CONTENT_FACTORY.md](docs/CONTENT_FACTORY.md).
 
 | AI Office v2 (real-time) | Panel + Talk to Employee |
 |---|---|
@@ -49,7 +60,7 @@ Screenshot Phase 2 (login, users, audit): folder [docs/images](docs/images).
 
 ## Mulai cepat — Linux
 
-Panduan lengkap: [docs/LINUX_SETUP.md](docs/LINUX_SETUP.md). Butuh Docker, `git`, `curl`, `make`, Node.js 20+.
+Panduan lengkap: [docs/LINUX_SETUP.md](docs/LINUX_SETUP.md). Butuh Docker, `git`, `curl`, `make`, Node.js 20+, dan untuk produksi video **FFmpeg + eSpeak NG** (`sudo apt install ffmpeg espeak-ng`).
 
 ```bash
 make setup
@@ -65,7 +76,8 @@ Daftar perintah lain: `make help`.
 
 ## Mulai cepat — Windows
 
-Panduan lengkap: [docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md). Di PowerShell dari folder repository:
+Panduan lengkap: [docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md). Untuk produksi video pasang **FFmpeg** (`winget install Gyan.FFmpeg`)
+dan **eSpeak NG** (installer `.msi` dari GitHub espeak-ng). Di PowerShell dari folder repository:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\windows\setup.ps1
@@ -103,10 +115,11 @@ uv run python -m backend.app.cli reset-password --username manager
 | `backend` | FastAPI, konfigurasi, logging, health check, auth & RBAC, audit log, migrasi Alembic, CLI, tes |
 | `scripts/linux`, `scripts/windows`, `Makefile` | Skrip setup, menjalankan, dan tes per sistem operasi |
 | `brain_engine` | Vault Brain: struktur, catatan, wikilink, secret scanner, versi Git, chunking |
-| `ai_engine`, `workers`, `media_engine` | Orchestration, worker, media (Phase 5–7) |
-| `integrations` | Adapter provider (saat ini: status provider & embedding mock) |
+| `ai_engine`, `workers` | Orchestrator (LangGraph), logika Content Factory (`ai_engine/content`), worker Celery |
+| `integrations` | Adapter provider (LLM/embedding MOCK) dan alat media: FFmpeg, TTS lokal, visual Pillow (`integrations/media`) |
+| `assets` | Font DejaVu (lisensi bebas) untuk visual & subtitle |
 | `infrastructure` | Docker, monitoring, deployment |
-| `storage` | File media lokal (tidak di-commit) |
+| `storage` | File media lokal — video ada di `storage/videos/<misi>/<konten>/v<N>/` (tidak di-commit) |
 | `brain` | Vault Brain lokal (tidak di-commit, dibuat otomatis) |
 | `docs` | Dokumentasi |
 
@@ -116,6 +129,6 @@ uv run python -m backend.app.cli reset-password --username manager
 [ENVIRONMENT_CONFIGURATION](docs/ENVIRONMENT_CONFIGURATION.md) · [API_SPECIFICATION](docs/API_SPECIFICATION.md) ·
 [DATABASE_DESIGN](docs/DATABASE_DESIGN.md) · [BRAIN_DESIGN](docs/BRAIN_DESIGN.md) ·
 [POLICY_AND_AUTONOMY](docs/POLICY_AND_AUTONOMY.md) · [AI_OFFICE](docs/AI_OFFICE.md) ·
-[MISSION_TEMPLATES](docs/MISSION_TEMPLATES.md) · [SECURITY](docs/SECURITY.md) · [TESTING](docs/TESTING.md) ·
+[MISSION_TEMPLATES](docs/MISSION_TEMPLATES.md) · [CONTENT_FACTORY](docs/CONTENT_FACTORY.md) · [SECURITY](docs/SECURITY.md) · [TESTING](docs/TESTING.md) ·
 [DEPLOYMENT](docs/DEPLOYMENT.md) · [DEVELOPMENT_ROADMAP](docs/DEVELOPMENT_ROADMAP.md) ·
 [MASTER_PROMPT](docs/MASTER_PROMPT.md)

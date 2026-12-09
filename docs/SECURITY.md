@@ -9,7 +9,7 @@
 4. Mock provider berlabel jelas `MOCK`; adapter yang belum dibuat tidak pernah dilaporkan sebagai terhubung.
 5. Database dan Redis hanya di-bind ke `127.0.0.1` dan tidak boleh diekspos ke internet.
 
-## Sudah diterapkan (Phase 1–6)
+## Sudah diterapkan (Phase 1–7)
 
 | Kontrol | Implementasi |
 |---|---|
@@ -27,6 +27,9 @@
 | Talk to Employee | Instruksi berisiko (upload/publish, deploy, hapus, bayar) diubah menjadi permintaan agent ke Policy Engine — tidak pernah dijalankan langsung. Pesan dipindai secret scanner dan tercatat di Brain & audit |
 | WebSocket | Token di pesan pertama (bukan URL/log), batas 5 detik, izin `missions:read`, token kedaluwarsa → tutup `4401`; event tidak memuat rahasia |
 | Workflow Studio | Tahap R3+ (review/publish) tidak bisa dihapus/diubah; risiko tidak bisa diturunkan; edit konkuren ditolak (`base_version`) |
+| Media (Phase 7) | File video/audio dialirkan lewat URL bertanda tangan HMAC-SHA256 (kunci turunan `JWT_SECRET`) yang terikat ke satu aset + waktu kedaluwarsa (`MEDIA_URL_TTL_SECONDS`); token sesi tidak pernah masuk URL. Path file divalidasi tetap di dalam `storage/videos` (traversal ditolak) |
+| Content Factory | Brief berisi rahasia ditolak; URL sumber hanya http/https; aksi buat/produksi ulang/arsip hanya akun manusia (`missions:manage`); naskah hanya memakai klaim terverifikasi; video lulus QC berstatus `ready_for_review` — **tidak ada upload** (Phase 8, tetap butuh approval Manager); `storage/` di-ignore Git |
+| Proses eksternal | FFmpeg/eSpeak/Piper dipanggil dengan daftar argumen (tanpa shell), teks narasi lewat file/stdin, ada batas waktu |
 | `.gitignore` | `.env`, `storage/`, `brain/`, `logs/` tidak di-commit |
 | `.env` | Rahasia acak dibuat skrip setup; di Linux/macOS izin file `600` |
 | Password | Argon2id; kebijakan min. 12 karakter, 3 jenis karakter, tidak memuat username/email; tidak pernah dicatat |

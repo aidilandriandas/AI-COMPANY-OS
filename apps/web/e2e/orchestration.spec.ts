@@ -87,5 +87,5 @@ test("Jalankan misi → agent bekerja nyata, real-time, handoff, Talk to Employe
   await page.getByTestId("mission-action-pause").click();
   await expect(detail.getByTestId("mission-status")).toHaveText("Dijeda");
   await page.getByTestId("mission-action-archive").click();
-  await expect(page.getByText(/diarsipkan/)).toBeVisible();
+  await expect(page.getByText(`Misi “${name}” diarsipkan.`)).toBeVisible();
 });

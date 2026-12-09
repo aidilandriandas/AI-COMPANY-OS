@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, TypedDict
 
-StepKind = Literal["context", "llm", "handoff"]
+StepKind = Literal["context", "llm", "tool", "handoff"]
 
 
 class StepDef(TypedDict):
@@ -22,6 +22,8 @@ class StepDef(TypedDict):
 STEP_LIBRARY: dict[str, StepDef] = {
     "context": {"key": "context", "name": "Baca konteks Brain", "kind": "context", "purpose": "context"},
     "work": {"key": "work", "name": "Kerjakan tugas", "kind": "llm", "purpose": "work"},
+    #: Phase 7: alat sungguhan (TTS, visual, FFmpeg, QC) untuk tugas produksi konten
+    "produce": {"key": "produce", "name": "Jalankan alat produksi", "kind": "tool", "purpose": "produce"},
     "review": {"key": "review", "name": "Cek mandiri", "kind": "llm", "purpose": "review"},
     "handoff": {"key": "handoff", "name": "Tulis handoff note", "kind": "handoff", "purpose": "handoff"},
 }
@@ -57,6 +59,15 @@ def steps_for_stage(stage: dict[str, Any] | None) -> list[StepDef]:
     except StepConfigError:
         keys = list(DEFAULT_STEPS)
     return [dict(STEP_LIBRARY[k]) for k in keys]  # type: ignore[misc]
+
+
+def with_produce_step(steps: list[StepDef]) -> list[StepDef]:
+    """Tugas produksi konten wajib punya langkah `produce` (disisipkan sebelum review bila belum ada)."""
+    if any(s["key"] == "produce" for s in steps):
+        return steps
+    keys = [s["key"] for s in steps]
+    at = keys.index("review") if "review" in keys else len(steps) - 1
+    return [*steps[:at], dict(STEP_LIBRARY["produce"]), *steps[at:]]  # type: ignore[list-item]
 
 
 def max_attempts_for_stage(stage: dict[str, Any] | None) -> int:

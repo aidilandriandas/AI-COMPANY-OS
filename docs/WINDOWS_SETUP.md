@@ -11,13 +11,17 @@ Panduan menjalankan AI Company OS di Windows 11 64-bit, RAM 16 GB. Untuk Linux l
 | uv (pengelola Python) | terbaru | `powershell -c "irm https://astral.sh/uv/install.ps1 \| iex"` |
 | Node.js | 22 LTS | https://nodejs.org |
 | Obsidian (opsional) | terbaru | https://obsidian.md — untuk membuka vault Brain |
+| **FFmpeg** (Phase 7) | 6+ | `winget install Gyan.FFmpeg` — lalu buka PowerShell baru |
+| **eSpeak NG** (Phase 7, suara) | 1.51+ | installer `.msi` dari https://github.com/espeak-ng/espeak-ng/releases (folder bawaan `C:\Program Files\eSpeak NG` terdeteksi otomatis) |
 
 Catatan:
 - **Python 3.12** tidak perlu diinstal manual: `uv sync --python 3.12` mengunduhnya otomatis.
 - Docker Desktop membutuhkan WSL2. Jika diminta, jalankan `wsl --install` lalu restart.
 - Batasi RAM Docker agar PC tetap ringan: Docker Desktop → Settings → Resources (mis. 4 GB).
   PostgreSQL dan Redis di `docker-compose.yml` sudah dibatasi masing-masing 1 GB dan 384 MB.
-- FFmpeg belum dibutuhkan di Phase 1 (dipakai mulai Phase 7).
+- FFmpeg & eSpeak NG dibutuhkan untuk produksi video (Phase 7). Cek: `ffmpeg -version`. Tanpa eSpeak NG suara memakai
+  MOCK (nada, bukan ucapan) dan QC memberi peringatan. Bila `ffmpeg` tidak di PATH, isi `FFMPEG_PATH` di `.env`.
+- **Sudah punya `.env` dari fase sebelumnya?** Ubah `TTS_PROVIDER=mock` menjadi `TTS_PROVIDER=auto` agar suara eSpeak NG dipakai.
 
 ## 2. Setup sekali
 
@@ -132,6 +136,8 @@ cd apps\web; npx playwright install chromium; cd ..\..
 | Lupa password Manager | `uv run python -m backend.app.cli reset-password --username budi` |
 | Akun terkunci karena salah password | Tunggu 15 menit atau `uv run python -m backend.app.cli unlock --username budi` |
 | Login hilang setiap backend restart | `JWT_SECRET` kosong. Jalankan `uv run --no-project python scripts\tools\ensure_secrets.py`. |
+| Produksi video gagal: "FFmpeg/ffprobe tidak ditemukan" | `winget install Gyan.FFmpeg`, buka PowerShell baru, restart worker, lalu **Retry** run di Production Monitor. |
+| Suara video berupa nada / label MOCK | eSpeak NG belum terpasang atau `.env` berisi `TTS_PROVIDER=mock`. Pasang eSpeak NG, set `TTS_PROVIDER=auto`, restart backend & worker, lalu Produksi ulang. |
 | Aplikasi menolak start: `REQUIRE_MANAGER_REVIEW_BEFORE_UPLOAD terkunci` | Nilai keamanan terkunci diubah di `.env`. Kembalikan ke `true` / `ALLOW_UNAPPROVED_PUBLISH=false`. |
 
 > Catatan: skrip PowerShell ditulis untuk Windows tetapi pengujian dilakukan di Linux

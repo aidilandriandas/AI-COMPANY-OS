@@ -467,7 +467,7 @@ def test_workflow_studio_enforces_locked_rules(
     )
     data = db_client.get(f"{API}/missions/{mission['id']}/workflow", headers=auth(manager_token)).json()
     assert data["version"] == 1 and {"review", "publish"} <= set(data["locked"])
-    assert {s["key"] for s in data["step_library"]} == {"context", "work", "review", "handoff"}
+    assert {s["key"] for s in data["step_library"]} == {"context", "work", "produce", "review", "handoff"}
     stages = data["stages"]
     url = f"{API}/missions/{mission['id']}/workflow"
 

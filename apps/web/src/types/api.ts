@@ -850,3 +850,183 @@ export interface WorkflowView {
   step_library: StepLibraryItem[];
   max_attempts_limit: number;
 }
+
+// ---------------------------------------------------------------------------- Phase 7: Content Factory
+
+export type ContentStatus = "producing" | "qc_failed" | "ready_for_review" | "failed" | "cancelled" | "archived";
+
+export interface ContentVersionBrief {
+  version: number;
+  status: string;
+  stage: string;
+  qc_score: number | null;
+  qc_passed: boolean | null;
+  duration_seconds: number | null;
+  video_sha256: string;
+  metadata_hash: string;
+  revision_note: string;
+  last_error: string;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface ContentSummary {
+  id: string;
+  mission_id: string;
+  mission_name: string;
+  title: string;
+  slug: string;
+  topic: string;
+  status: ContentStatus;
+  platforms: string[];
+  current_version: number;
+  version: ContentVersionBrief;
+  stages_done: number;
+  stages_total: number;
+  thumbnail_asset_id: string | null;
+  video_asset_id: string | null;
+  preview_asset_id: string | null;
+  voice_label: string | null;
+  voice_mock: boolean;
+  size_bytes: number | null;
+  storage_dir: string;
+  created_by_label: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ContentAsset {
+  id: string;
+  kind: string;
+  path: string;
+  name: string;
+  sha256: string;
+  size_bytes: number;
+  mime: string;
+  duration_seconds: number | null;
+  origin: string;
+  license: string;
+  provider: string;
+  is_mock: boolean;
+  producer: string | null;
+}
+
+export interface ContentSource {
+  key: string;
+  title: string;
+  url: string;
+  kind: string;
+  trust: string;
+  note_path: string;
+}
+
+export interface ContentClaim {
+  key: string;
+  text: string;
+  source_key: string;
+  important: boolean;
+  status: "verified" | "unverified" | "disputed";
+  confidence: number;
+  method: string;
+  reason: string;
+  used_in_script: boolean;
+}
+
+export interface QcFinding {
+  category: string;
+  severity: "info" | "warning" | "hard_fail";
+  message: string;
+}
+
+export interface ContentQuality {
+  total: number;
+  passed: boolean;
+  hard_fail: boolean;
+  pass_score: number;
+  scores: Record<string, number>;
+  weights: Record<string, number>;
+  labels: Record<string, string>;
+  hard_fails: string[];
+  findings: QcFinding[];
+  probe: Record<string, string | number | boolean | null>;
+  checked_by_label: string;
+  created_at: string;
+}
+
+export interface ContentStage {
+  stage: string;
+  title: string;
+  task_id: string;
+  task_status: string;
+  employee_name: string | null;
+  employee_title: string | null;
+  run_id: string | null;
+  run_status: RunStatus | null;
+  last_error: string;
+}
+
+export interface ScriptScene {
+  index: number;
+  kind: string;
+  headline: string;
+  narration: string;
+  claim_keys: string[];
+}
+
+export interface PlatformMetadata {
+  label: string;
+  title?: string;
+  caption: string;
+  hashtags: string[];
+  category: string;
+}
+
+export interface ContentDetail extends ContentSummary {
+  brief: { title: string; topic: string; angle: string; facts: { claim: string; source_url: string; source_title: string; important: boolean }[] };
+  brain_path: string;
+  versions: ContentVersionBrief[];
+  selected_version: number;
+  script: { scenes?: ScriptScene[]; word_count?: number; writer?: string; mock?: boolean; revision_note?: string };
+  voice: { label?: string; mock?: boolean; total_seconds?: number };
+  platform_metadata: { platforms?: Record<string, PlatformMetadata>; hash?: string; mock?: boolean; writer?: string };
+  sources: ContentSource[];
+  claims: ContentClaim[];
+  quality: ContentQuality | null;
+  assets: ContentAsset[];
+  stages: ContentStage[];
+}
+
+export interface ContentFactInput {
+  claim: string;
+  source_url: string;
+  source_title: string;
+  important: boolean;
+}
+
+export interface ContentInput {
+  title: string;
+  topic: string;
+  angle: string;
+  facts: ContentFactInput[];
+  platforms: string[];
+}
+
+export interface MediaUrl {
+  url: string;
+  expires_at: string;
+  mime: string;
+  name: string;
+}
+
+export interface ContentTools {
+  ffmpeg: { available: boolean; version: string | null };
+  tts: { provider: string; label: string; mock: boolean; detail: string };
+  script_writer: { name: string; mock: boolean };
+  metadata_writer: { name: string; mock: boolean };
+  search: { provider: string; mock: boolean };
+  visuals: { name: string; mock: boolean };
+  render_preset: string;
+  storage_videos_bytes: number;
+  storage_videos_path: string;
+  platforms: Record<string, string>;
+}

@@ -31,13 +31,21 @@ from ai_engine.orchestrator.runtime import (
     open_checkpointer,
     run_graph,
 )
-from ai_engine.orchestrator.steps import StepDef, max_attempts_for_stage, steps_for_stage
+from ai_engine.orchestrator.steps import StepDef, max_attempts_for_stage, steps_for_stage, with_produce_step
 from backend.app.core.config import Settings, get_settings
 from backend.app.database.session import get_session_factory
-from backend.app.models import ActionRequest, AiEmployee, EmployeeMessage, Mission, Task, TaskRun
+from backend.app.models import (
+    ActionRequest,
+    AiEmployee,
+    ArtifactVersion,
+    EmployeeMessage,
+    Mission,
+    Task,
+    TaskRun,
+)
 from backend.app.models.orchestration import ACTIVE_RUN_STATUSES
 from backend.app.realtime.events import emit
-from backend.app.services import run_queue
+from backend.app.services import content, run_queue
 from backend.app.services.actors import audit, require_human
 from backend.app.services.audit import RequestContext
 from backend.app.services.brain.context import build_context
@@ -45,6 +53,7 @@ from backend.app.services.brain.service import BrainActor, BrainConflict, BrainN
 from backend.app.services.errors import ConflictError, ValidationFailed
 from backend.app.services.policy import PolicyActor, evaluate, request_action
 from integrations.llm.chat import ProviderUnavailable, get_chat_model
+from integrations.media.ffmpeg import MediaToolMissing
 
 log = logging.getLogger("aicos.orchestration")
 
@@ -122,13 +131,19 @@ def _start(
     if decision.outcome == "blocked":
         raise ConflictError(f"Policy Engine menolak: {decision.reason_text}", policy=decision.outcome)
     stage = stage_of(mission, task.stage)
+    steps = steps_for_stage(stage)
+    if content.is_production_task(task):
+        version = db.get(ArtifactVersion, task.artifact_version_id)
+        if version is None or version.status != "producing":
+            raise ConflictError("Versi konten untuk tugas ini tidak sedang diproduksi.")
+        steps = with_produce_step(steps)
     run = TaskRun(
         id=uuid.uuid4(),
         task_id=task.id,
         mission_id=mission.id,
         employee_id=employee.id,
         status="queued",
-        steps=steps_for_stage(stage),
+        steps=steps,
         max_attempts=max_attempts_for_stage(stage),
         auto_continue=auto_continue,
         provider=employee.provider,
@@ -213,20 +228,29 @@ def start_task(
 # ---------------------------------------------------------------------------- mission dispatch
 
 
-def runnable_tasks(db: Session, mission: Mission) -> list[Task]:
+def runnable_tasks(
+    db: Session, mission: Mission, *, only_version: uuid.UUID | None = None, plain_only: bool = False
+) -> list[Task]:
     """Tugas siap jalan: `assigned`, tanpa run aktif, dan semua tugas di tahap SEBELUMNYA sudah selesai."""
     order = {s.get("key"): i for i, s in enumerate(mission.workflow or [])}
     tasks = list(
         db.scalars(select(Task).where(Task.mission_id == mission.id).order_by(Task.priority, Task.created_at))
     )
-    pending_stage_index = [
-        order[t.stage] for t in tasks if t.stage in order and t.status not in ("done", "cancelled")
-    ]
+    # Urutan tahap dihitung per kelompok: tugas biasa misi, dan tiap versi produksi konten sendiri-sendiri.
+    pending: dict[uuid.UUID | None, list[int]] = {}
+    for t in tasks:
+        if t.stage in order and t.status not in ("done", "cancelled"):
+            pending.setdefault(t.artifact_version_id, []).append(order[t.stage])
     result: list[Task] = []
     for task in tasks:
+        if only_version is not None and task.artifact_version_id != only_version:
+            continue
+        if plain_only and task.artifact_version_id is not None:
+            continue
         if task.status != "assigned" or task.assignee is None or task.assignee.status == "disabled":
             continue
-        if task.stage in order and any(i < order[task.stage] for i in pending_stage_index):
+        group = pending.get(task.artifact_version_id, [])
+        if task.stage in order and any(i < order[task.stage] for i in group):
             continue
         if active_run(db, task.id) is not None:
             continue
@@ -241,9 +265,11 @@ def dispatch_mission(
     *,
     requested_by: str,
     previous: TaskRun | None = None,
+    only_version: uuid.UUID | None = None,
+    plain_only: bool = False,
 ) -> list[TaskRun]:
     started: list[TaskRun] = []
-    for task in runnable_tasks(db, mission):
+    for task in runnable_tasks(db, mission, only_version=only_version, plain_only=plain_only):
         try:
             run = _start(db, settings, task, requested_by=requested_by, auto_continue=True)
         except (ConflictError, ValidationFailed) as exc:
@@ -475,6 +501,11 @@ class _StepRunner:
                 for message in inbox:
                     message.status = "consumed"
                     message.consumed_at = _now()
+        elif step["kind"] == "tool":
+            if content.is_production_task(task):
+                summary = content.produce_step(db, self.settings, task, employee)
+            else:
+                summary = "Tidak ada alat produksi untuk tugas ini (bukan tugas Content Factory)."
         else:  # handoff
             summary = self._handoff_note(db, mission, task, employee, outputs)
             run.handoff_note = summary
@@ -647,7 +678,7 @@ def _handle_failure(db: Session, settings: Settings, run_id: uuid.UUID, exc: Exc
     task = db.get(Task, run.task_id)
     employee = db.get(AiEmployee, run.employee_id) if run.employee_id else None
     message = f"{type(exc).__name__}: {exc}"[:2000]
-    permanent = isinstance(exc, ProviderUnavailable)
+    permanent = isinstance(exc, (ProviderUnavailable, MediaToolMissing))
     run.last_error = message
     run.current_step = ""
     run.heartbeat_at = _now()
@@ -677,6 +708,7 @@ def _handle_failure(db: Session, settings: Settings, run_id: uuid.UUID, exc: Exc
     run.finished_at = _now()
     if task is not None:
         task.status = "failed"
+        content.on_task_failed(db, task, message)
     if employee is not None and employee.status != "disabled":
         employee.status = "error"
         employee.status_message = f"Gagal: {task.title if task else ''} — {message[:200]}"[:500]
@@ -738,7 +770,16 @@ def _finish_success(db: Session, settings: Settings, run_id: uuid.UUID) -> str:
         details={"task": str(task.id), "steps": run.step_index, "provider": run.provider},
     )
     if run.auto_continue and mission.status == "running":
-        dispatch_mission(db, settings, mission, requested_by="Operations Manager", previous=run)
+        # Lanjut otomatis HANYA di kelompok yang sama: versi produksi konten yang sama, atau tugas biasa misi.
+        dispatch_mission(
+            db,
+            settings,
+            mission,
+            requested_by="Operations Manager",
+            previous=run,
+            only_version=task.artifact_version_id,
+            plain_only=task.artifact_version_id is None,
+        )
     return run.status
 
 
@@ -876,6 +917,7 @@ def retry_run(
     run.finished_at = None
     run.queued_at = _now()
     task.status = "in_progress"
+    content.on_task_retried(db, task)
     if employee is not None and employee.status == "error":
         employee.status = "idle"
         employee.status_message = f"Retry dijadwalkan: {task.title}"[:500]

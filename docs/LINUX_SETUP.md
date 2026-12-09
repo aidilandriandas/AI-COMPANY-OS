@@ -12,11 +12,12 @@ distribusi lain dengan systemd). Diuji di **Ubuntu 24.04**.
 | uv | terbaru | pengelola Python; mengunduh Python 3.12 otomatis |
 | Node.js | 22 LTS (minimal 20) | untuk dashboard |
 | Obsidian (opsional) | terbaru | membuka vault Brain (AppImage / Flatpak / .deb) |
+| **FFmpeg** + **eSpeak NG** | dari distro | Phase 7: render video & suara narasi lokal gratis |
 
 ### Ubuntu / Debian
 
 ```bash
-sudo apt update && sudo apt install -y git make curl ca-certificates
+sudo apt update && sudo apt install -y git make curl ca-certificates ffmpeg espeak-ng
 ```
 
 Docker Engine (repository resmi Docker):
@@ -40,7 +41,7 @@ curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt in
 ### Fedora
 
 ```bash
-sudo dnf install -y git make curl nodejs22 docker-ce docker-ce-cli containerd.io docker-compose-plugin
+sudo dnf install -y git make curl ffmpeg-free espeak-ng nodejs22 docker-ce docker-ce-cli containerd.io docker-compose-plugin
 ```
 
 (Tambahkan repository Docker untuk Fedora terlebih dahulu sesuai https://docs.docker.com/engine/install/fedora/.)
@@ -52,7 +53,7 @@ sudo systemctl enable --now docker && sudo usermod -aG docker $USER
 ### Arch
 
 ```bash
-sudo pacman -S --needed git make curl nodejs npm docker docker-compose
+sudo pacman -S --needed git make curl ffmpeg espeak-ng nodejs npm docker docker-compose
 ```
 
 ```bash
@@ -68,8 +69,10 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 Buka terminal baru setelah instalasi agar `uv` ada di `PATH`. Cek semuanya:
 
 ```bash
-docker compose version && uv --version && node -v
+docker compose version && uv --version && node -v && ffmpeg -version | head -1 && espeak-ng --version
 ```
+
+**Sudah punya `.env` dari fase sebelumnya?** Ubah `TTS_PROVIDER=mock` menjadi `TTS_PROVIDER=auto` agar suara eSpeak NG dipakai.
 
 ## 2. Setup sekali
 
@@ -168,6 +171,8 @@ Data database tetap tersimpan di volume Docker `ai-company-os_postgres_data`.
 | Lupa password Manager | `uv run python -m backend.app.cli reset-password --username budi` |
 | Akun terkunci karena salah password | Tunggu 15 menit atau `uv run python -m backend.app.cli unlock --username budi` |
 | Login hilang setelah backend restart | `JWT_SECRET` kosong di `.env`. Jalankan `python3 scripts/tools/ensure_secrets.py`. |
+| Produksi video gagal: "FFmpeg/ffprobe tidak ditemukan" | `sudo apt install ffmpeg` (Fedora: `ffmpeg-free`), restart worker (`make worker`), lalu **Retry** run di Production Monitor. |
+| Suara video berupa nada / label MOCK | `sudo apt install espeak-ng` dan pastikan `.env` berisi `TTS_PROVIDER=auto`; restart backend & worker, lalu Produksi ulang. |
 | Playwright gagal: library browser tidak ada | `cd apps/web && npx playwright install --with-deps chromium` |
 
 ## 8. Aplikasi desktop Linux

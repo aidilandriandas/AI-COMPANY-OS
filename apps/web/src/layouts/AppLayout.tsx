@@ -19,6 +19,7 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   "/employees": { title: "Employee Center", subtitle: "AI Employees, Executive Layer, dan Agent Template Library" },
   "/office": { title: "AI Office", subtitle: "Kantor visual real-time — status, handoff, dan aktivitas nyata dari backend" },
   "/production": { title: "Production Monitor", subtitle: "Antrean, task run, progres, error, dan retry runtime agent" },
+  "/library": { title: "Content & Asset Library", subtitle: "Video hasil produksi AI — tonton, cek QC, fakta, aset, dan unduh" },
   "/workflow": { title: "Workflow Studio", subtitle: "Tahap workflow misi, agent per tahap, langkah eksekusi, dan retry" },
   "/account": { title: "Akun Saya", subtitle: "Password dan sesi login" },
 };

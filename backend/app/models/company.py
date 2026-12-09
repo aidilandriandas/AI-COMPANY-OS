@@ -186,5 +186,9 @@ class Task(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     brain_path: Mapped[str] = mapped_column(String(255), nullable=False)
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: Phase 7: tugas produksi konten terikat ke satu versi artefak (urutan tahap dihitung per versi)
+    artifact_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("artifact_versions.id", ondelete="SET NULL"), index=True
+    )
 
     assignee: Mapped[AiEmployee | None] = relationship(lazy="joined")

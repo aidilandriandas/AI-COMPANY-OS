@@ -90,6 +90,7 @@ def db_ready(
         conn.execute(text("DELETE FROM employee_messages"))
         conn.execute(text("DELETE FROM task_runs"))
         conn.execute(text("DELETE FROM tasks"))
+        conn.execute(text("DELETE FROM artifacts"))
         conn.execute(text("DELETE FROM mission_plans"))
         conn.execute(text("DELETE FROM ai_employees"))
         conn.execute(text("DELETE FROM departments"))

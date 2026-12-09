@@ -6,6 +6,7 @@ import { AuditLogPage } from "./pages/AuditLogPage";
 import { BrainPage } from "./pages/BrainPage";
 import { DashboardRoute } from "./pages/DashboardRoute";
 import { EmployeesPage } from "./pages/EmployeesPage";
+import { LibraryPage } from "./pages/LibraryPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MissionsPage } from "./pages/MissionsPage";
 import { OfficePage } from "./pages/OfficePage";
@@ -16,7 +17,7 @@ import { WorkflowPage } from "./pages/WorkflowPage";
 import { refreshSession } from "./services/api";
 import { useAuthStore } from "./stores/authStore";
 
-export const CURRENT_PHASE = 6;
+export const CURRENT_PHASE = 7;
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const status = useAuthStore((s) => s.status);
@@ -128,6 +129,14 @@ export function AppRoutes() {
           element={
             <RequirePermission permission="missions:read">
               <WorkflowPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="library"
+          element={
+            <RequirePermission permission="missions:read">
+              <LibraryPage />
             </RequirePermission>
           }
         />

@@ -48,7 +48,7 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `LOGIN_MAX_FAILED_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` | |
 | | `PASSWORD_MIN_LENGTH` | `12` | 8–128 |
 | | `AUTH_COOKIE_SECURE` | `false` | `true` wajib untuk HTTPS (staging/production) |
-| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `TTS_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | Saat ini hanya mock (`AI_PROVIDER`: `mock` / `mock-alt`, keduanya berlabel MOCK) |
+| Provider | `AI_PROVIDER`, `EMBEDDING_PROVIDER`, `SEARCH_PROVIDER`, `IMAGE_PROVIDER`, `VIDEO_PROVIDER` | `mock` | Saat ini hanya mock (`AI_PROVIDER`: `mock` / `mock-alt`, keduanya berlabel MOCK) |
 | | `AI_MODEL`, `AI_API_KEY` | kosong | |
 | | `EMBEDDING_MODEL` | kosong | Untuk mock: kosong = `mock-hash-v1`. Mengganti nilai memicu re-index embedding bertahap |
 | Brain | `BRAIN_VAULT_PATH` | `./brain` | Relatif terhadap root repository |
@@ -61,7 +61,14 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | Storage | `STORAGE_PATH` | `./storage` | |
 | | `STORAGE_MAX_GB` | kosong | Kuota storage aplikasi; kosong = tanpa kuota |
 | | `STORAGE_WARNING_FREE_GB` | `20` | Peringatan bila ruang disk kosong di bawah nilai ini |
-| | `FFMPEG_PATH`, `STORAGE_PROVIDER` | | FFmpeg mulai Phase 7 |
+| | `FFMPEG_PATH` | kosong | Kosong = cari `ffmpeg`/`ffprobe` di PATH. Isi path lengkap `ffmpeg(.exe)` bila tidak di PATH |
+| | `STORAGE_PROVIDER` | `local` | |
+| Content Factory | `TTS_PROVIDER` | `auto` | `auto` = Piper (bila `TTS_PIPER_MODEL` diisi) → eSpeak NG → MOCK; atau `piper` / `espeak` / `mock` (paksa). MOCK = nada, bukan suara, selalu berlabel |
+| | `TTS_VOICE` | `id` | Suara eSpeak NG (`id` = Bahasa Indonesia) |
+| | `TTS_WORDS_PER_MINUTE` | `150` | Kecepatan bicara eSpeak (80–260) |
+| | `TTS_PIPER_MODEL`, `TTS_PIPER_PATH` | kosong | Path model suara Piper (`.onnx`) dan executable `piper` (opsional) |
+| | `RENDER_PRESET` | `veryfast` | Preset x264 (`ultrafast` … `slow`): lebih lambat = file lebih kecil |
+| | `MEDIA_URL_TTL_SECONDS` | `900` | Umur URL media bertanda tangan (60–86400) |
 | Policy | `AUTO_UPLOAD_AFTER_APPROVAL` | `true` | Upload otomatis setelah approval |
 | | `APPROVAL_EXPIRY_DAYS` | `7` | 1–30. Bisa di-override dari Settings (lihat di bawah) |
 | | `PUBLISHING_ENABLED` | `false` | |

@@ -16,8 +16,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
-APP_VERSION = "0.6.0"
-CURRENT_PHASE = 6
+APP_VERSION = "0.7.0"
+CURRENT_PHASE = 7
 
 INSECURE_SECRET_VALUES = {"", "change-me", "changeme", "secret", "dev-secret"}
 
@@ -70,7 +70,12 @@ class Settings(BaseSettings):
     embedding_provider: str = "mock"
     embedding_model: str = ""
     search_provider: str = "mock"
-    tts_provider: str = "mock"
+    #: auto = Piper (bila TTS_PIPER_MODEL diisi) → eSpeak NG (bila terpasang) → MOCK; semuanya lokal & gratis
+    tts_provider: Literal["auto", "piper", "espeak", "mock"] = "auto"
+    tts_voice: str = "id"
+    tts_words_per_minute: int = Field(default=150, ge=80, le=260)
+    tts_piper_model: str = ""
+    tts_piper_path: str = ""
     image_provider: str = "mock"
     video_provider: str = "mock"
 
@@ -90,6 +95,12 @@ class Settings(BaseSettings):
     storage_path: str = "./storage"
     storage_max_gb: float | None = None
     storage_warning_free_gb: float = 20.0
+    #: preset x264 render final (ultrafast…slow): lebih lambat = file lebih kecil, kualitas sama
+    render_preset: Literal["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow"] = (
+        "veryfast"
+    )
+    #: masa berlaku URL media bertanda tangan untuk pemutar video (detik)
+    media_url_ttl_seconds: int = Field(default=900, ge=60, le=86400)
 
     # --- Policy & safety ---
     autonomy_default_mode: Literal["supervised"] = "supervised"

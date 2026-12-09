@@ -53,6 +53,11 @@ import type {
   SessionRecord,
   TokenResponse,
   UserRecord,
+  ContentDetail,
+  ContentInput,
+  ContentSummary,
+  ContentTools,
+  MediaUrl,
 } from "../types/api";
 
 // Hanya URL publik backend. Rahasia TIDAK PERNAH disimpan di frontend.
@@ -114,7 +119,7 @@ async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(`Backend merespons ${response.status}`, response.status);
 }
 
-function queryString(params: Record<string, string | number | undefined | null>): string {
+function queryString(params: Record<string, string | number | boolean | undefined | null>): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
@@ -346,6 +351,24 @@ export const api = {
         method: "POST",
         body: { body, task_id: taskId ?? null },
       }),
+  },
+
+  content: {
+    tools: () => request<ContentTools>("/api/v1/content/tools"),
+    list: (params: { mission_id?: string | null; status?: string; include_archived?: boolean } = {}) =>
+      request<ContentSummary[]>(`/api/v1/content?${queryString(params)}`),
+    get: (id: string, version?: number) =>
+      request<ContentDetail>(`/api/v1/content/${id}?${queryString({ version })}`),
+    create: (missionId: string, body: ContentInput) =>
+      request<ContentDetail>(`/api/v1/missions/${missionId}/content`, { method: "POST", body }),
+    reproduce: (id: string, note: string) =>
+      request<ContentDetail>(`/api/v1/content/${id}/reproduce`, { method: "POST", body: { note } }),
+    archive: (id: string) => request<ContentDetail>(`/api/v1/content/${id}/archive`, { method: "POST" }),
+    /** URL bertanda tangan berumur pendek (bukan token sesi) untuk <video>/<img>/unduh. */
+    mediaUrl: async (assetId: string, download = false): Promise<MediaUrl> => {
+      const result = await request<MediaUrl>(`/api/v1/content/assets/${assetId}/url?${queryString({ download: download || undefined })}`);
+      return { ...result, url: `${API_BASE}${result.url}` };
+    },
   },
 
   workflow: {

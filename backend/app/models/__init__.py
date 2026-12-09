@@ -2,12 +2,26 @@ from backend.app.models.audit import ActivityLog
 from backend.app.models.base import Base
 from backend.app.models.brain import ContextSnapshot, MemoryEmbedding, MemoryLink, MemoryNote
 from backend.app.models.company import AgentTemplate, AiEmployee, Department, MissionPlan, Task
+from backend.app.models.content import (
+    Artifact,
+    ArtifactVersion,
+    FactClaim,
+    MediaAsset,
+    QualityCheck,
+    ResearchSource,
+)
 from backend.app.models.identity import Permission, Role, User, UserSession, role_permissions, user_roles
 from backend.app.models.mission import Mission, MissionKpi, MissionTemplate
 from backend.app.models.orchestration import EmployeeMessage, OfficeEvent, TaskRun
 from backend.app.models.policy import ActionRequest, AutonomyPolicy, SystemSetting
 
 __all__ = [
+    "Artifact",
+    "ArtifactVersion",
+    "FactClaim",
+    "MediaAsset",
+    "QualityCheck",
+    "ResearchSource",
     "ActionRequest",
     "ActivityLog",
     "AgentTemplate",

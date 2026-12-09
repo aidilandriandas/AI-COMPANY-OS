@@ -9,8 +9,8 @@ Setiap fase baru dimulai **setelah disetujui Manager**. Rincian setiap fase: [MA
 | 3 | Brain Core: baca/tulis vault, frontmatter, wikilink, indeks full-text + embedding (mock), Git versioning, secret scanner, Context Builder, Brain Explorer v1 | ✅ Selesai |
 | 4 | Manager Dashboard & Mission Core: navigasi, Mission Switcher, Mission Center, Settings, Policy Engine dasar, Kill Switch | ✅ Selesai |
 | 5 | AI Employee & Template System, Mission Builder, AI Office v1 | ✅ Selesai |
-| 6 | AI Orchestration (LangGraph, checkpoint, handoff, queue, retry), event real-time, AI Office v2 | ✅ Selesai (menunggu persetujuan) |
-| 7 | Mission Content Factory: research, creative, voice, visual, subtitle, FFmpeg, QC + **Video Library** (lihat di bawah) | ⏳ |
+| 6 | AI Orchestration (LangGraph, checkpoint, handoff, queue, retry), event real-time, AI Office v2 | ✅ Selesai |
+| 7 | Mission Content Factory: research, creative, voice, visual, subtitle, FFmpeg, QC + **Content & Asset Library** | ✅ Selesai (menunggu persetujuan) |
 | 8 | Approval & Publishing: Review Package, approval terikat hash, auto upload setelah approval, OAuth, Manual Publishing Mode | ⏳ |
 | 9 | Mission Startup Builder & Website + Growth | ⏳ |
 | 10 | Analytics, Brain Explorer lanjutan, AI Office v3, budget, Tauri + installer Windows & paket Linux (.deb/AppImage), monitoring, backup | ⏳ |
@@ -112,3 +112,28 @@ Rencana Phase 7 (Content Factory) memenuhi ini:
 4. **Edit sendiri** — Video Editor merender dengan **FFmpeg** di worker: visual + voice over + subtitle terbakar,
    MP4 H.264/AAC 1080×1920 30 fps 30–60 detik, lalu Technical QA (ffprobe) & QC skor ≥ 85.
 5. Tidak ada upload tanpa review & approval Manager (tetap terkunci).
+
+## Hasil Phase 7
+
+Rincian: [CONTENT_FACTORY.md](CONTENT_FACTORY.md).
+
+- Database (migrasi `0007`): `artifacts`, `artifact_versions`, `media_assets`, `research_sources`, `fact_claims`,
+  `quality_checks`, kolom `tasks.artifact_version_id`.
+- Pipeline produksi 9 tahap, masing-masing dikerjakan AI Employee tim produksi lewat orkestrator Phase 6
+  (langkah baru `produce`, jenis `tool`): riset → cek fakta → naskah → voice over → visual → subtitle →
+  render FFmpeg → QC → metadata.
+- **Naskah sendiri**: penulis template (MOCK, tanpa LLM) yang **hanya** memakai klaim terverifikasi (punya URL sumber
+  http/https atau catatan Brain tepercaya); durasi dijaga 30–60 detik; hook & penutup menyebut jumlah fakta yang benar-benar tampil.
+- **Suara sendiri**: TTS lokal gratis — `TTS_PROVIDER=auto` memilih Piper (bila model diisi) → eSpeak NG → MOCK (nada, berlabel jelas).
+- **Edit sendiri**: Pillow membuat kartu adegan & thumbnail orisinal; FFmpeg merender MP4 H.264/AAC 1080×1920 30 fps
+  + subtitle terbakar + preview ringan 540×960; loudness dinormalisasi −16 LUFS.
+- QC berbobot (fakta 25, storytelling 20, audio 15, visual 15, subtitle 10, hak aset 10, teknis 5), lulus ≥ 85 tanpa hard-fail;
+  hard-fail → `qc_failed`, tidak pernah masuk review. Metadata per platform (YouTube Shorts, TikTok, Reels IG/FB) + hash.
+- **Content & Asset Library** (`/library`): galeri, pemutar video (final/preview), unduh, tab Progres/Naskah/Fakta & sumber/QC/
+  Aset & hak/Metadata/Versi, produksi ulang (versi baru), arsip. File di `storage/videos/<misi>/<konten>/v<N>/`.
+- File media dialirkan lewat URL bertanda tangan HMAC berumur pendek (token sesi tidak pernah masuk URL), mendukung Range.
+- Misi diarsipkan/diselesaikan → produksi yang belum selesai otomatis dibatalkan (tidak menggantung).
+- Tes: 193 tes backend, 45 tes frontend, 7 tes E2E (termasuk produksi video nyata end-to-end).
+
+Ditunda: penulis naskah & SEO berbasis LLM, riset web nyata (Phase 9/10); Review Package, approval, upload (Phase 8);
+musik latar berlisensi & footage/ilustrasi; model suara Piper (adapter ada, belum diuji karena unduhan model diblokir di lingkungan uji).
