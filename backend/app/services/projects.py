@@ -49,7 +49,7 @@ from backend.app.models import (
     Task,
 )
 from backend.app.realtime.events import emit
-from backend.app.services import content
+from backend.app.services import content, storage
 from backend.app.services.actors import audit, require_human
 from backend.app.services.audit import RequestContext
 from backend.app.services.brain import index as brain_index
@@ -322,6 +322,7 @@ def create_version(
     revision_note: str = "",
     context: RequestContext | None = None,
 ) -> ArtifactVersion:
+    storage.ensure_quota(settings, mission)
     stages = _stages(mission, artifact.kind)
     team = content._pick_employees(db, mission, stages)  # noqa: SLF001 — pemilihan tim bersama
     version = ArtifactVersion(

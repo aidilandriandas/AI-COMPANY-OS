@@ -172,13 +172,14 @@ describe("Autentikasi & dashboard", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("tidak memiliki izin");
   });
 
-  it("menu fase berikutnya nonaktif, menu Phase 2 aktif untuk manager", async () => {
+  it("semua menu sudah dibangun (Phase 10): tidak ada menu terkunci untuk manager", async () => {
     useAuthStore.setState({ accessToken: "t", user: manager, status: "authenticated" });
     mockBackend(dashboardRoutes);
     renderAt("/");
     await screen.findByTestId("metric-missions");
-    expect(screen.getByTestId("nav-integrations")).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByTestId("nav-integrations")).toHaveTextContent("Phase 10");
+    expect(screen.getByTestId("nav-integrations").tagName).toBe("A");
+    expect(screen.getByTestId("nav-monitoring").tagName).toBe("A");
+    expect(document.querySelectorAll('[aria-disabled="true"]')).toHaveLength(0);
     expect(screen.getByTestId("nav-approval").tagName).toBe("A");
     expect(screen.getByTestId("nav-publishing").tagName).toBe("A");
     expect(screen.getByTestId("nav-studio").tagName).toBe("A");

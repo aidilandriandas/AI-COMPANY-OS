@@ -87,8 +87,13 @@ import type {
   ReviewBrief,
   ReviewMark,
   ReviewPackage,
+  BackupItem,
+  HousekeepingJob,
+  IntegrationsOverview,
   LayoutDesk,
   LayoutRoom,
+  RetentionCandidate,
+  SystemMonitor,
   Meeting,
   MeetingConfig,
   OfficeLayoutView,
@@ -373,6 +378,22 @@ export const api = {
   },
 
   office: (missionId?: string | null) => request<OfficeView>(`/api/v1/office?${queryString({ mission_id: missionId })}`),
+
+  system: {
+    monitor: () => request<SystemMonitor>("/api/v1/system/monitor"),
+    cleanupTemp: () => request<{ files: number; bytes: number }>("/api/v1/system/storage/cleanup-temp", { method: "POST" }),
+    retention: () => request<{ days: number | null; candidates: RetentionCandidate[] }>("/api/v1/system/storage/retention"),
+    applyRetention: (versionIds: string[]) =>
+      request<{ deleted: number; bytes: number }>("/api/v1/system/storage/retention", { method: "POST", body: { version_ids: versionIds } }),
+    backups: () => request<BackupItem[]>("/api/v1/system/backups"),
+    runBackup: () => request<BackupItem>("/api/v1/system/backups", { method: "POST" }),
+    downloadBackup: (id: string) => requestBlob(`/api/v1/system/backups/${id}/download`),
+    runHousekeeping: () =>
+      request<{ ran: Record<string, string>; status: HousekeepingJob[] }>("/api/v1/system/housekeeping/run", { method: "POST" }),
+  },
+
+  integrations: (missionId?: string | null) =>
+    request<IntegrationsOverview>(`/api/v1/integrations?${queryString({ mission_id: missionId })}`),
 
   officeV3: {
     meetings: (missionId?: string | null) =>

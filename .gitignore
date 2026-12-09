@@ -28,6 +28,9 @@ storage/**
 !storage/*/
 !storage/*/.gitkeep
 
+# Arsip backup berisi seluruh database + memori perusahaan
+/backups/
+
 # Brain vault punya repository Git sendiri dan berisi memori perusahaan
 /brain/
 

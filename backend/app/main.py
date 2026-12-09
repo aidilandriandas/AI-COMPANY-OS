@@ -14,9 +14,9 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from backend.app.api.admin_routes import router as admin_router
 from backend.app.api.analytics_routes import router as analytics_router
@@ -31,6 +31,7 @@ from backend.app.api.orchestration_routes import router as orchestration_router
 from backend.app.api.project_routes import router as project_router
 from backend.app.api.publishing_routes import router as publishing_router
 from backend.app.api.routes import router
+from backend.app.api.system_routes import router as system_router
 from backend.app.core.config import APP_VERSION, Settings, get_settings
 from backend.app.core.logging import configure_logging
 from backend.app.realtime.ws import router as realtime_router
@@ -84,6 +85,26 @@ async def _publish_loop(settings: Settings) -> None:
         await asyncio.sleep(settings.publish_tick_seconds)
 
 
+async def _housekeeping_loop(settings: Settings) -> None:
+    """Housekeeping terjadwal (Phase 10): temp, snapshot analytics, Brain Keeper, standup, laporan, backup."""
+    from backend.app.database.session import get_session_factory
+    from backend.app.services import housekeeping
+
+    def run_once() -> dict[str, str]:
+        with get_session_factory()() as db:
+            return housekeeping.tick(db, settings)
+
+    await asyncio.sleep(10)  # beri waktu sinkronisasi Brain & migrasi lebih dulu
+    while True:
+        try:
+            ran = await asyncio.to_thread(run_once)
+            if ran:
+                logger.info("Housekeeping: %s", ran)
+        except Exception:  # noqa: BLE001 — database mati tidak boleh menghentikan aplikasi
+            logger.warning("Housekeeping gagal (database belum siap?). Dicoba lagi nanti.", exc_info=True)
+        await asyncio.sleep(settings.housekeeping_interval_seconds)
+
+
 def create_app() -> FastAPI:
     settings = get_settings()  # gagal cepat bila konfigurasi tidak aman
     configure_logging(settings.log_level, settings.log_path, settings.secret_values())
@@ -96,6 +117,7 @@ def create_app() -> FastAPI:
         settings.storage_root.mkdir(parents=True, exist_ok=True)
         for sub in ("temp", "audio", "images", "videos", "subtitles", "artifacts"):
             (settings.storage_root / sub).mkdir(exist_ok=True)
+        settings.backup_root.mkdir(parents=True, exist_ok=True)
         logger.info(
             "AI Company OS %s mulai (env=%s, ai_provider=%s, publishing_enabled=%s, kill_switch=%s)",
             APP_VERSION,
@@ -159,6 +181,7 @@ def create_app() -> FastAPI:
         if settings.app_env != "test":
             tasks.append(asyncio.create_task(_brain_sync_loop(settings)))
             tasks.append(asyncio.create_task(_publish_loop(settings)))
+            tasks.append(asyncio.create_task(_housekeeping_loop(settings)))
         yield
         for task in tasks:
             task.cancel()
@@ -238,8 +261,35 @@ def create_app() -> FastAPI:
     app.include_router(finance_router)
     app.include_router(analytics_router)
     app.include_router(office_router)
+    app.include_router(system_router)
     app.include_router(realtime_router)
+    _mount_frontend(app, settings)
     return app
+
+
+def _mount_frontend(app: FastAPI, settings: Settings) -> None:
+    """Sajikan build React dari backend (satu origin): dipakai aplikasi desktop & deploy satu port.
+
+    Satu origin membuat cookie refresh (`SameSite=strict`), WebSocket, dan CORS bekerja tanpa pengecualian.
+    Rute API tetap diprioritaskan; path `/api/...` yang tidak dikenal tetap 404 JSON, bukan halaman SPA.
+    """
+    dist = settings.resolve_path(settings.frontend_dist_path)
+    index = dist / "index.html"
+    if not settings.serve_frontend or not index.is_file():
+        return
+    root = dist.resolve()
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def spa(full_path: str) -> FileResponse:
+        if full_path == "api" or full_path.startswith(("api/", "docs", "redoc", "openapi.json")):
+            raise HTTPException(status_code=404, detail="Not Found")
+        candidate = (root / full_path).resolve()
+        if full_path and root in candidate.parents and candidate.is_file():
+            return FileResponse(candidate)
+        # rute klien (mis. /office) → index.html; jangan cache agar versi baru langsung terpakai
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+    logger.info("Frontend disajikan dari %s", root)
 
 
 app = create_app()

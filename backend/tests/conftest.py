@@ -69,6 +69,7 @@ def tmp_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Se
     monkeypatch.setenv("BRAIN_VAULT_PATH", str(tmp_path / "brain"))
     monkeypatch.setenv("STORAGE_PATH", str(tmp_path / "storage"))
     monkeypatch.setenv("LOG_DIR", str(tmp_path / "logs"))
+    monkeypatch.setenv("BACKUP_PATH", str(tmp_path / "backups"))
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.setenv("JWT_SECRET", TEST_JWT_SECRET)
     _clear_caches()

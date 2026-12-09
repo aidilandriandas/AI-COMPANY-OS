@@ -46,7 +46,7 @@ from backend.app.models import (
 )
 from backend.app.models.orchestration import ACTIVE_RUN_STATUSES, TaskRun
 from backend.app.realtime.events import emit
-from backend.app.services import budget
+from backend.app.services import budget, storage
 from backend.app.services.actors import audit, require_human
 from backend.app.services.audit import RequestContext
 from backend.app.services.brain import index as brain_index
@@ -246,6 +246,7 @@ def _create_version(
     revision_note: str = "",
     context: RequestContext | None = None,
 ) -> ArtifactVersion:
+    storage.ensure_quota(settings, mission)
     stages = _production_stages(mission)
     team = _pick_employees(db, mission, stages)
     version = ArtifactVersion(

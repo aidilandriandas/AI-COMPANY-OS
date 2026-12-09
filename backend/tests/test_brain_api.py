@@ -99,9 +99,9 @@ def test_create_note_normalizes_versions_indexes_and_audits(
     )
     assert [h["path"] for h in hits.json()["results"]] == ["03-knowledge/piramida.md"]
 
-    events = audit("brain.note.created")
+    # activity_logs tidak dikosongkan antar-tes → saring catatan milik tes ini saja
+    events = [e for e in audit("brain.note.created") if e.details.get("path") == "03-knowledge/piramida.md"]
     assert len(events) == 1 and events[0].actor_label == "boss"
-    assert events[0].details["path"] == "03-knowledge/piramida.md"
     assert "+Dibangun di Mesir kuno." in events[0].details["diff"]
 
 

@@ -95,12 +95,35 @@ class Settings(BaseSettings):
     storage_path: str = "./storage"
     storage_max_gb: float | None = None
     storage_warning_free_gb: float = 20.0
+    #: kuota folder temp & per misi (GB); kosong = tanpa batas
+    storage_max_temp_gb: float | None = None
+    storage_max_mission_gb: float | None = None
+    #: file di storage/temp lebih tua dari ini dihapus otomatis
+    storage_temp_retention_hours: int = Field(default=24, ge=1, le=24 * 30)
+    #: versi non-final (ditolak/gagal/dibatalkan/digantikan) lebih tua dari ini menjadi KANDIDAT retensi.
+    #: Kandidat tidak pernah dihapus otomatis: Manager meninjau dan mengonfirmasi. Kosong = nonaktif.
+    storage_retention_days: int | None = Field(default=30, ge=1, le=3650)
     #: preset x264 render final (ultrafast…slow): lebih lambat = file lebih kecil, kualitas sama
     render_preset: Literal["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow"] = (
         "veryfast"
     )
     #: masa berlaku URL media bertanda tangan untuk pemutar video (detik)
     media_url_ttl_seconds: int = Field(default=900, ge=60, le=86400)
+
+    # --- Desktop / satu port (Phase 10) ---
+    #: sajikan build frontend (apps/web/dist) dari backend → satu origin untuk aplikasi desktop Tauri
+    serve_frontend: bool = True
+    frontend_dist_path: str = "apps/web/dist"
+
+    # --- Backup & housekeeping (Phase 10) ---
+    backup_path: str = "./backups"
+    #: backup terjadwal (database + vault Brain) setiap N jam; 0 = hanya manual
+    backup_interval_hours: int = Field(default=24, ge=0, le=24 * 30)
+    #: jumlah arsip backup yang disimpan (yang lebih lama dirotasi)
+    backup_keep: int = Field(default=7, ge=1, le=365)
+    #: kontainer Docker PostgreSQL untuk pg_dump bila pg_dump tidak terpasang di host
+    backup_pg_docker_container: str = "aicos-postgres"
+    housekeeping_interval_seconds: int = Field(default=300, ge=30, le=86400)
 
     # --- Policy & safety ---
     autonomy_default_mode: Literal["supervised"] = "supervised"
@@ -161,7 +184,14 @@ class Settings(BaseSettings):
     log_dir: str = "./logs"
 
     @field_validator(
-        "storage_max_gb", "daily_budget_limit", "monthly_budget_limit", "output_budget_limit", mode="before"
+        "storage_max_gb",
+        "storage_max_temp_gb",
+        "storage_max_mission_gb",
+        "storage_retention_days",
+        "daily_budget_limit",
+        "monthly_budget_limit",
+        "output_budget_limit",
+        mode="before",
     )
     @classmethod
     def _empty_to_none(cls, value: object) -> object:
@@ -218,6 +248,10 @@ class Settings(BaseSettings):
     @property
     def storage_root(self) -> Path:
         return self.resolve_path(self.storage_path)
+
+    @property
+    def backup_root(self) -> Path:
+        return self.resolve_path(self.backup_path)
 
     @property
     def log_path(self) -> Path:

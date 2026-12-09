@@ -7,6 +7,8 @@ import { AuditLogPage } from "./pages/AuditLogPage";
 import { BrainPage } from "./pages/BrainPage";
 import { DashboardRoute } from "./pages/DashboardRoute";
 import { FinancePage } from "./pages/FinancePage";
+import { IntegrationsPage } from "./pages/IntegrationsPage";
+import { MonitoringPage } from "./pages/MonitoringPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { EmployeesPage } from "./pages/EmployeesPage";
 import { LibraryPage } from "./pages/LibraryPage";
@@ -182,6 +184,22 @@ export function AppRoutes() {
           element={
             <RequirePermission permission="missions:read">
               <FinancePage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="integrations"
+          element={
+            <RequirePermission permission="missions:read">
+              <IntegrationsPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="monitoring"
+          element={
+            <RequirePermission permission="system:read">
+              <MonitoringPage />
             </RequirePermission>
           }
         />

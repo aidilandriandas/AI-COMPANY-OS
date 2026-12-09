@@ -1691,3 +1691,106 @@ export interface ReplayView {
   truncated: boolean;
   events: OfficeEvent[];
 }
+
+// ---------------------------------------------------------------- Phase 10: monitoring & integrations
+
+export interface StorageUsage {
+  provider: string;
+  total_bytes: number;
+  total_gb: number;
+  categories: { name: string; bytes: number; gb: number }[];
+  missions: { mission_id: string; name: string; slug: string; status: string; bytes: number; gb: number }[];
+  vault: { bytes: number; git_bytes: number; notes_bytes: number };
+  backups_bytes: number;
+  disk: { total_gb: number; free_gb: number };
+  quota: {
+    max_gb: number | null;
+    max_temp_gb: number | null;
+    max_mission_gb: number | null;
+    warning_free_gb: number;
+    temp_retention_hours: number;
+    retention_days: number | null;
+  };
+  warnings: { level: "warning" | "critical"; message: string }[];
+}
+
+export interface HousekeepingJob {
+  job: string;
+  enabled: boolean;
+  ok?: boolean;
+  message?: string;
+  last_run?: string;
+  period?: string | null;
+}
+
+export interface BackupItem {
+  id: string;
+  status: "running" | "succeeded" | "failed";
+  trigger: "manual" | "schedule";
+  created_at: string;
+  finished_at: string | null;
+  file_name: string;
+  available: boolean;
+  size_bytes: number;
+  sha256: string;
+  method: string;
+  rotated: boolean;
+  error: string;
+  created_by_label: string;
+}
+
+export interface SystemMonitor {
+  storage: StorageUsage;
+  housekeeping: HousekeepingJob[];
+  housekeeping_interval_seconds: number;
+  backup: { interval_hours: number; keep: number; last_success: BackupItem | null };
+}
+
+export interface RetentionCandidate {
+  version_id: string;
+  artifact: string;
+  version: number;
+  status: string;
+  mission: string;
+  storage_dir: string;
+  bytes: number;
+  updated_at: string;
+}
+
+export type ConnectionState =
+  | "connected"
+  | "configured"
+  | "mock"
+  | "local"
+  | "manual"
+  | "available"
+  | "missing"
+  | "not_configured"
+  | "not_implemented";
+
+export interface IntegrationConnection {
+  key: string;
+  category: "ai" | "publishing" | "system";
+  name: string;
+  state: ConnectionState;
+  mock: boolean;
+  detail: string;
+  configure: string;
+  link: string | null;
+}
+
+export interface ToolEntry {
+  key: string;
+  name: string;
+  description: string;
+  risk_level: string;
+  available_phase: number;
+  employees: number;
+  holders: { id: string; name: string; title: string; mission: string }[];
+  missions: string[];
+}
+
+export interface IntegrationsOverview {
+  connections: IntegrationConnection[];
+  tools: ToolEntry[];
+}

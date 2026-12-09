@@ -27,6 +27,8 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   "/studio": { title: "Website & Startup Studio", subtitle: "Situs statis, artikel bersumber, dokumen startup, kode MVP, deploy & promosi (approval R3)" },
   "/analytics": { title: "Analytics Center", subtitle: "Statistik nyata per misi & platform, rekomendasi berbasis aturan, dan pelajaran ke Brain" },
   "/finance": { title: "Finance & Budget", subtitle: "Token, pemakaian API, biaya per misi / agent / output, dan batas anggaran harian / bulanan" },
+  "/integrations": { title: "Integrations & Tools", subtitle: "Status koneksi nyata, registry tool, dan tool yang dipasang ke AI Employee" },
+  "/monitoring": { title: "Monitoring & Backup", subtitle: "Storage, kuota, pembersihan, retensi, backup database + Brain, dan housekeeping terjadwal" },
   "/account": { title: "Akun Saya", subtitle: "Password dan sesi login" },
 };
 
