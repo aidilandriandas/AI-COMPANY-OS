@@ -138,7 +138,16 @@ function Desk({ employee, x, y, onSelect, animate }: { employee: OfficeEmployee;
           ))}
         </g>
       )}
-      <AvatarGlyph code={employee.code} status={employee.status} executive={!!employee.executive_role} x={CELL_W / 2} y={54} size={34} animate={animate} />
+      <AvatarGlyph
+        code={employee.code}
+        status={employee.status}
+        executive={!!employee.executive_role}
+        x={CELL_W / 2}
+        y={54}
+        size={34}
+        animate={animate}
+        avatar={employee.avatar}
+      />
       <StatusIcon status={employee.status} animate={animate} />
       <text x={CELL_W / 2} y={116} textAnchor="middle" fontSize={12} fill={lampOff ? "#64748b" : "#e2e8f0"} fontWeight={600}>
         {truncate(employee.name, 18)}
@@ -232,6 +241,11 @@ export function OfficeMap({ floors, onSelect, animate = true }: { floors: Office
             <h3 className="text-sm font-medium text-slate-200">{floor.name}</h3>
             {floor.mission_status && <StatusBadge status={floor.mission_status} />}
             {floor.kill_switch && <KillSwitchBadge />}
+            {floor.custom_layout && (
+              <span className="text-xs text-slate-500" data-testid="custom-layout">
+                · tata letak Office Editor
+              </span>
+            )}
           </header>
           {floor.rooms.length === 0 ? (
             <p className="text-sm text-slate-500">Belum ada AI Employee di lantai ini — approve Mission Plan untuk mengisi kantor.</p>

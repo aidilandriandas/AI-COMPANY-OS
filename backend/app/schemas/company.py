@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from backend.app.schemas.mission import RiskLevelCode
 
-EmployeeStatus = Literal["active", "idle", "working", "waiting", "error", "disabled"]
+EmployeeStatus = Literal["active", "idle", "working", "waiting", "error", "disabled", "meeting"]
 TaskStatus = Literal["todo", "assigned", "in_progress", "waiting", "done", "failed", "cancelled"]
 PlanStatus = Literal["proposed", "approved", "rejected", "superseded"]
 KEY_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
@@ -219,6 +219,8 @@ class OfficeEmployee(BaseModel):
     step_total: int = 0
     current_step: str = ""
     last_handoff: str = ""
+    #: avatar bawaan pilihan Office Editor (a1–a12); None = otomatis dari kode employee
+    avatar: str | None = None
 
 
 class OfficeRoom(BaseModel):
@@ -237,6 +239,8 @@ class OfficeFloor(BaseModel):
     mission_status: str | None
     kill_switch: bool
     rooms: list[OfficeRoom]
+    #: True bila tata letak lantai ini disimpan lewat Office Editor
+    custom_layout: bool = False
 
 
 class OfficeOut(BaseModel):

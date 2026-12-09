@@ -87,6 +87,14 @@ import type {
   ReviewBrief,
   ReviewMark,
   ReviewPackage,
+  LayoutDesk,
+  LayoutRoom,
+  Meeting,
+  MeetingConfig,
+  OfficeLayoutView,
+  ReplayView,
+  StandupReport,
+  StandupView,
 } from "../types/api";
 
 // Hanya URL publik backend. Rahasia TIDAK PERNAH disimpan di frontend.
@@ -365,6 +373,30 @@ export const api = {
   },
 
   office: (missionId?: string | null) => request<OfficeView>(`/api/v1/office?${queryString({ mission_id: missionId })}`),
+
+  officeV3: {
+    meetings: (missionId?: string | null) =>
+      request<Meeting[]>(`/api/v1/office/meetings?${queryString({ mission_id: missionId })}`),
+    meetingConfig: () => request<MeetingConfig>("/api/v1/office/meetings/config"),
+    meeting: (id: string) => request<Meeting>(`/api/v1/office/meetings/${id}`),
+    startMeeting: (body: { agenda: string; participant_ids: string[]; mission_id?: string | null; max_rounds?: number }) =>
+      request<Meeting>("/api/v1/office/meetings", { method: "POST", body }),
+    cancelMeeting: (id: string) => request<Meeting>(`/api/v1/office/meetings/${id}/cancel`, { method: "POST" }),
+    standup: (missionId?: string | null) =>
+      request<StandupView>(`/api/v1/office/standup?${queryString({ mission_id: missionId })}`),
+    runStandup: (missionId?: string | null) =>
+      request<{ day: string; reports: StandupReport[]; brain_path: string }>("/api/v1/office/standup/run", {
+        method: "POST",
+        body: { mission_id: missionId ?? null },
+      }),
+    layout: (floor: string) => request<OfficeLayoutView>(`/api/v1/office/layout/${encodeURIComponent(floor)}`),
+    saveLayout: (floor: string, body: { rooms: LayoutRoom[]; desks: Record<string, LayoutDesk>; base_version: number }) =>
+      request<OfficeLayoutView>(`/api/v1/office/layout/${encodeURIComponent(floor)}`, { method: "PUT", body }),
+    resetLayout: (floor: string) =>
+      request<OfficeLayoutView>(`/api/v1/office/layout/${encodeURIComponent(floor)}`, { method: "DELETE" }),
+    replay: (hours: number, missionId?: string | null) =>
+      request<ReplayView>(`/api/v1/office/replay?${queryString({ hours, mission_id: missionId })}`),
+  },
 
   runs: {
     list: (params: { mission_id?: string | null; employee_id?: string; task_id?: string; status?: string; limit?: number } = {}) =>

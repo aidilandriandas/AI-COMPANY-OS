@@ -56,6 +56,17 @@ class MockChatModel:
             body = (
                 f"Pesan diterima: '{subject}'. Saya catat di inbox tugas dan pakai pada langkah berikutnya."
             )
+        elif purpose == "meeting":
+            body = (
+                f"Pendapat untuk agenda '{subject}': dari sisi peran saya, pecah jadi langkah kecil dan "
+                "cek dulu dengan catatan Brain sebelum dieksekusi. Ini teks tiruan."
+            )
+        elif purpose == "meeting_summary":
+            body = (
+                f"Ringkasan rapat '{subject}': peserta sepakat memecah agenda menjadi tugas kecil yang ditinjau "
+                f"Manager.\nUSUL: Buat tugas tindak lanjut untuk agenda '{subject}' dan tinjau hasilnya minggu "
+                "ini.\nRingkasan tiruan — bukan hasil model sungguhan."
+            )
         else:
             body = f"{purpose}: {subject}"
         if self.provider == "mock-alt":

@@ -54,6 +54,14 @@ def publish_job(job_id: str) -> str:
     return execute_job(uuid.UUID(job_id))
 
 
+@app.task(name="aicos.run_meeting")
+def run_meeting(meeting_id: str) -> str:
+    """Rapat AI Office (Phase 10): peserta bicara bergiliran, ronde dibatasi OFFICE_MEETING_MAX_ROUNDS."""
+    from backend.app.services.meetings import execute_meeting
+
+    return execute_meeting(uuid.UUID(meeting_id))
+
+
 @worker_ready.connect
 def _on_worker_ready(**_: Any) -> None:
     from ai_engine.orchestrator.runtime import setup_checkpointer

@@ -11,7 +11,26 @@ const PALETTE = [
   ["#8b5cf6", "#ddd6fe"],
   ["#14b8a6", "#99f6e4"],
   ["#f97316", "#fed7aa"],
+  ["#22c55e", "#bbf7d0"],
+  ["#e11d48", "#fecdd3"],
+  ["#3b82f6", "#bfdbfe"],
+  ["#a855f7", "#e9d5ff"],
 ];
+
+/** Avatar bawaan Office Editor: a1–a12 (bentuk + warna digambar sendiri, aset orisinal). */
+export const AVATAR_VARIANTS = Array.from({ length: 12 }, (_, i) => `a${i + 1}`);
+
+/** Indeks palet: avatar pilihan (a1–a12) bila ada, selain itu deterministik dari kode employee. */
+export function paletteIndex(code: string, avatar?: string | null): number {
+  const match = avatar ? /^a(\d{1,2})$/.exec(avatar) : null;
+  if (match) return (Number(match[1]) - 1) % PALETTE.length;
+  return hashCode(code) % PALETTE.length;
+}
+
+/** Avatar bawaan default untuk employee yang belum memilih (sama dengan warna otomatisnya). */
+export function defaultAvatar(code: string): string {
+  return `a${(hashCode(code) % PALETTE.length) + 1}`;
+}
 
 export function hashCode(text: string): number {
   let hash = 0;
@@ -29,11 +48,13 @@ interface AvatarGlyphProps {
   size?: number;
   /** false = Low Power (tanpa animasi). */
   animate?: boolean;
+  /** Avatar pilihan Office Editor (a1–a12). */
+  avatar?: string | null;
 }
 
 /** Avatar sebagai elemen SVG (dipakai peta kantor). */
-export function AvatarGlyph({ code, status, executive = false, x, y, size = 40, animate = true }: AvatarGlyphProps) {
-  const [body, face] = PALETTE[hashCode(code) % PALETTE.length];
+export function AvatarGlyph({ code, status, executive = false, x, y, size = 40, animate = true, avatar }: AvatarGlyphProps) {
+  const [body, face] = PALETTE[paletteIndex(code, avatar)];
   const r = size / 2;
   const disabled = status === "disabled";
   return (
@@ -56,10 +77,22 @@ export function AvatarGlyph({ code, status, executive = false, x, y, size = 40, 
 }
 
 /** Avatar mandiri (daftar & panel). */
-export function Avatar({ code, status, executive = false, size = 36 }: { code: string; status: EmployeeStatus; executive?: boolean; size?: number }) {
+export function Avatar({
+  code,
+  status,
+  executive = false,
+  size = 36,
+  avatar,
+}: {
+  code: string;
+  status: EmployeeStatus;
+  executive?: boolean;
+  size?: number;
+  avatar?: string | null;
+}) {
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden className="shrink-0">
-      <AvatarGlyph code={code} status={status} executive={executive} x={size / 2} y={size / 2} size={size} />
+      <AvatarGlyph code={code} status={status} executive={executive} x={size / 2} y={size / 2} size={size} avatar={avatar} />
     </svg>
   );
 }

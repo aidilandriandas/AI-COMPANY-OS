@@ -508,7 +508,7 @@ export interface BrainContext {
 
 // ---------------------------------------------------------------- Phase 5: Company
 
-export type EmployeeStatus = "active" | "idle" | "working" | "waiting" | "error" | "disabled";
+export type EmployeeStatus = "active" | "idle" | "working" | "waiting" | "error" | "disabled" | "meeting";
 export type TaskStatus = "todo" | "assigned" | "in_progress" | "waiting" | "done" | "failed" | "cancelled";
 export type PlanStatus = "proposed" | "approved" | "rejected" | "superseded";
 
@@ -695,6 +695,7 @@ export interface OfficeEmployee {
   step_total: number;
   current_step: string;
   last_handoff: string;
+  avatar?: string | null;
 }
 
 export interface OfficeRoom {
@@ -713,6 +714,7 @@ export interface OfficeFloor {
   mission_status: MissionStatus | null;
   kill_switch: boolean;
   rooms: OfficeRoom[];
+  custom_layout?: boolean;
 }
 
 export interface OfficeView {
@@ -1592,4 +1594,100 @@ export interface KeeperResult {
   stale: number;
   duplicates: number;
   inbox: number;
+}
+
+// ---------------------------------------------------------------- Phase 10: AI Office v3
+
+export type MeetingStatus = "running" | "completed" | "failed" | "cancelled";
+
+export interface MeetingDecision {
+  text: string;
+  risk_level: string;
+  status: "recorded" | "waiting_approval" | "blocked";
+  action_request_id: string | null;
+}
+
+export interface MeetingTurn {
+  round: number;
+  employee_id: string | null;
+  speaker: string;
+  text: string;
+  provider: string;
+  model: string;
+  tokens: number;
+  created_at: string | null;
+}
+
+export interface Meeting {
+  id: string;
+  mission_id: string | null;
+  agenda: string;
+  status: MeetingStatus;
+  max_rounds: number;
+  rounds_done: number;
+  called_by_label: string;
+  summary: string;
+  decisions: MeetingDecision[];
+  minutes_path: string;
+  decisions_path: string;
+  tokens: number;
+  cost: number;
+  last_error: string;
+  created_at: string | null;
+  finished_at: string | null;
+  participants: { id: string; code: string; name: string; title: string; provider: string; mock: boolean }[];
+  turns?: MeetingTurn[];
+}
+
+export interface MeetingConfig {
+  max_rounds: number;
+  min_participants: number;
+  max_participants: number;
+  daily_standup: boolean;
+}
+
+export interface StandupReport {
+  employee_id: string;
+  name: string;
+  title: string;
+  mission_id: string | null;
+  yesterday: string;
+  today: string;
+  blockers: string;
+  brain_path?: string;
+}
+
+export interface StandupView {
+  day: string;
+  enabled: boolean;
+  reports: StandupReport[];
+}
+
+export interface LayoutRoom {
+  key: string;
+  name: string;
+  department_id: string | null;
+}
+
+export interface LayoutDesk {
+  room: string;
+  avatar: string;
+}
+
+export interface OfficeLayoutView {
+  floor: string;
+  rooms: LayoutRoom[];
+  desks: Record<string, LayoutDesk>;
+  version: number;
+  updated_by_label: string;
+  custom: boolean;
+  avatars: string[];
+}
+
+export interface ReplayView {
+  since: string;
+  until: string;
+  total: number;
+  truncated: boolean;
+  events: OfficeEvent[];
 }

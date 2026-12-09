@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.core.config import Settings
-from backend.app.models import AiEmployee, Department, Mission, Task, TaskRun
+from backend.app.models import AiEmployee, Department, Mission, OfficeLayout, Task, TaskRun
 from backend.app.models.orchestration import ACTIVE_RUN_STATUSES
 from backend.app.schemas.company import OfficeEmployee, OfficeFloor, OfficeOut, OfficeRoom
 from backend.app.services.policy import kill_switch_state
@@ -108,6 +108,33 @@ def _brief(
     )
 
 
+def _apply_layout(floor: OfficeFloor, layout: OfficeLayout) -> None:
+    """Terapkan tata letak Office Editor: nama/urutan ruangan, posisi meja, avatar.
+
+    Employee yang belum punya meja di tata letak masuk ke ruangan departemennya (atau ruangan pertama),
+    sehingga employee baru tidak pernah "hilang" dari kantor.
+    """
+    rooms = [
+        OfficeRoom(key=r["key"], name=r["name"], department_id=r.get("department_id"), employees=[])
+        for r in layout.rooms
+    ]
+    by_key = {r.key: r for r in rooms}
+    by_dept = {str(r.department_id): r for r in rooms if r.department_id}
+    for default in floor.rooms:
+        for e in default.employees:
+            desk = layout.desks.get(str(e.id)) or {}
+            target = (
+                by_key.get(desk.get("room", ""))
+                or by_dept.get(str(default.department_id))
+                or by_key.get(default.key)
+                or rooms[0]
+            )
+            e.avatar = desk.get("avatar")
+            target.employees.append(e)
+    floor.rooms = rooms
+    floor.custom_layout = True
+
+
 def build_office(db: Session, settings: Settings, mission_id: uuid.UUID | None = None) -> OfficeOut:
     ks = kill_switch_state(db, settings)
     realtime = settings.office_realtime_transport == "websocket"
@@ -196,6 +223,11 @@ def build_office(db: Session, settings: Settings, mission_id: uuid.UUID | None =
                 ],
             )
         )
+    layouts = {row.floor: row for row in db.scalars(select(OfficeLayout))}
+    for floor in floors:
+        row = layouts.get("executive" if floor.mission_id is None else str(floor.mission_id))
+        if row is not None and row.rooms:
+            _apply_layout(floor, row)
     for index, floor in enumerate(floors):
         floor.level = len(floors) - index  # Executive paling atas
     return OfficeOut(

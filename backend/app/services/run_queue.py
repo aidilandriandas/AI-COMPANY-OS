@@ -133,3 +133,33 @@ def queue_status() -> dict[str, Any]:
             else "Tidak ada worker Celery yang aktif — tugas tetap di antrean sampai worker dijalankan."
         ),
     }
+
+
+def _meeting_in_thread(meeting_id: uuid.UUID) -> None:
+    from backend.app.services.meetings import execute_meeting
+
+    try:
+        execute_meeting(meeting_id)
+    except Exception:  # noqa: BLE001
+        log.exception("Rapat %s gagal di thread pool", meeting_id)
+
+
+def _dispatch_meeting(meeting_id: uuid.UUID) -> str:
+    settings = get_settings()
+    if settings.orchestrator_queue == "celery":
+        from workers.celery_app import run_meeting
+
+        run_meeting.apply_async(args=[str(meeting_id)])
+        return "celery"
+    _thread_pool().submit(_meeting_in_thread, meeting_id)
+    return "thread"
+
+
+def enqueue_meeting(meeting_id: uuid.UUID) -> bool:
+    """Rapat AI Office dijalankan di worker yang sama dengan run agent. False bila broker tidak terhubung."""
+    try:
+        _dispatch_meeting(meeting_id)
+        return True
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Gagal memasukkan rapat %s ke antrean: %s", meeting_id, type(exc).__name__)
+        return False

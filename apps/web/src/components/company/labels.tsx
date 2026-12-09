@@ -7,6 +7,7 @@ export const EMPLOYEE_STATUS_LABELS: Record<EmployeeStatus, string> = {
   waiting: "Menunggu",
   error: "Error",
   disabled: "Nonaktif",
+  meeting: "Rapat",
 };
 
 export const EMPLOYEE_STATUS_TONES: Record<EmployeeStatus, string> = {
@@ -16,6 +17,7 @@ export const EMPLOYEE_STATUS_TONES: Record<EmployeeStatus, string> = {
   waiting: "border-amber-500/40 text-amber-300",
   error: "border-rose-500/50 text-rose-300",
   disabled: "border-slate-700 text-slate-500",
+  meeting: "border-violet-500/40 text-violet-300",
 };
 
 /** Warna titik status avatar (SVG). */
@@ -26,6 +28,7 @@ export const STATUS_DOT: Record<EmployeeStatus, string> = {
   waiting: "#fbbf24",
   error: "#fb7185",
   disabled: "#475569",
+  meeting: "#a78bfa",
 };
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {

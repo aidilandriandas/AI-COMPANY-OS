@@ -7,7 +7,11 @@ import { Alert, Button, Card, formatDateTime } from "../components/ui";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { ActivityFeed, ProviderLabel, RealtimeBadge, RunStatusBadge, StepProgress } from "../components/orchestration/RunParts";
 import { HandoffLayer, type Handoff } from "../office/HandoffLayer";
+import { MeetingRoom } from "../office/MeetingRoom";
+import { OfficeEditor } from "../office/OfficeEditor";
 import { OfficeMap, bubbleText } from "../office/OfficeMap";
+import { ReplayPanel } from "../office/ReplayPanel";
+import { StandupPanel } from "../office/StandupPanel";
 import { api, ApiError } from "../services/api";
 import { useRealtime } from "../services/realtime";
 import { useAuthStore } from "../stores/authStore";
@@ -86,9 +90,21 @@ function OfficeKillSwitch() {
   );
 }
 
+type OfficeTab = "map" | "list" | "meeting" | "standup" | "editor" | "replay";
+
+const TABS: { key: OfficeTab; label: string; manage?: boolean }[] = [
+  { key: "map", label: "Peta Kantor" },
+  { key: "list", label: "Daftar" },
+  { key: "meeting", label: "Ruang Rapat" },
+  { key: "standup", label: "Daily Standup" },
+  { key: "editor", label: "Office Editor", manage: true },
+  { key: "replay", label: "Replay" },
+];
+
 export function OfficePage() {
   const selectedId = useMissionStore((s) => s.selectedId);
-  const [view, setView] = useState<"map" | "list">("map");
+  const [view, setView] = useState<OfficeTab>("map");
+  const canManage = useAuthStore((s) => s.can("missions:manage"));
   const [office, setOffice] = useState<OfficeView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<string | null>(null);
@@ -173,16 +189,17 @@ export function OfficePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1" role="tablist" aria-label="Tampilan kantor">
-            {(["map", "list"] as const).map((v) => (
+            {TABS.filter((t) => !t.manage || canManage).map((t) => (
               <button
-                key={v}
+                key={t.key}
                 type="button"
                 role="tab"
-                aria-selected={view === v}
-                onClick={() => setView(v)}
-                className={`rounded-lg px-3 py-1.5 text-sm ${view === v ? "bg-indigo-500/20 text-indigo-200" : "text-slate-400 hover:bg-slate-800"}`}
+                aria-selected={view === t.key}
+                onClick={() => setView(t.key)}
+                data-testid={`office-tab-${t.key}`}
+                className={`rounded-lg px-3 py-1.5 text-sm ${view === t.key ? "bg-indigo-500/20 text-indigo-200" : "text-slate-400 hover:bg-slate-800"}`}
               >
-                {v === "map" ? "Peta Kantor" : "Daftar"}
+                {t.label}
               </button>
             ))}
           </div>
@@ -219,7 +236,12 @@ export function OfficePage() {
       {error && <Alert>{error}</Alert>}
       {office && !office.enabled && <Alert tone="info">AI Office dinonaktifkan (OFFICE_ENABLED=false). Gunakan Employee Center.</Alert>}
 
-      {office?.enabled && (
+      {office?.enabled && view === "meeting" && <MeetingRoom employees={everyone} missionId={selectedId} canManage={canManage} />}
+      {office?.enabled && view === "standup" && <StandupPanel missionId={selectedId} canManage={canManage} />}
+      {office?.enabled && view === "editor" && canManage && <OfficeEditor floors={office.floors} onSaved={load} />}
+      {office?.enabled && view === "replay" && <ReplayPanel employees={everyone} missionId={selectedId} />}
+
+      {office?.enabled && (view === "map" || view === "list") && (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0 space-y-2">
             <p className="text-xs text-slate-500" data-testid="office-meta">
@@ -253,7 +275,7 @@ export function OfficePage() {
                         <tr key={e.id} className="cursor-pointer hover:bg-slate-800/40" onClick={() => setPanel(e.id)}>
                           <td className="py-1.5 pr-2">
                             <span className="flex items-center gap-2">
-                              <Avatar code={e.code} status={e.status} executive={!!e.executive_role} size={28} />
+                              <Avatar code={e.code} status={e.status} executive={!!e.executive_role} size={28} avatar={e.avatar} />
                               <button type="button" className="text-left text-slate-200 hover:underline" onClick={() => setPanel(e.id)}>
                                 {e.name}
                                 <span className="block text-xs text-slate-500">{e.title}</span>
