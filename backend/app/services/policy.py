@@ -527,7 +527,7 @@ def decide(
     if request.risk_level == "R3" and approve:
         raise ConflictError(
             "Tindakan R3 (publikasi) hanya dapat di-approve lewat Approval Center dengan Review Package "
-            "lengkap (Phase 8)."
+            "lengkap."
         )
     mission = db.get(Mission, request.mission_id) if request.mission_id else None
     if approve:

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link, useInRouterContext } from "react-router-dom";
 import { api, ApiError } from "../../services/api";
 import { useAuthStore } from "../../stores/authStore";
 import type { ActionRequestRecord } from "../../types/api";
@@ -6,10 +7,11 @@ import { Alert, Button, formatDateTime } from "../ui";
 
 /**
  * Antrean tindakan R2/R4/R5 yang menunggu keputusan Manager (dari Policy Engine).
- * R3 (publikasi) hanya bisa di-approve lewat Approval Center + Review Package (Phase 8).
+ * R3 (publikasi) hanya bisa di-approve lewat Approval Center + Review Package.
  */
 export function ActionQueue({ missionId, refreshKey = 0 }: { missionId: string | null; refreshKey?: number }) {
   const canDecide = useAuthStore((s) => s.can("approval:decide"));
+  const inRouter = useInRouterContext();
   const [items, setItems] = useState<ActionRequestRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -46,7 +48,7 @@ export function ActionQueue({ missionId, refreshKey = 0 }: { missionId: string |
     <section className="rounded-xl border border-slate-800 bg-slate-900/50 p-4" aria-label="Menunggu keputusan Manager">
       <h3 className="text-sm font-medium text-slate-300">Menunggu Keputusan Manager</h3>
       <p className="mt-0.5 text-xs text-slate-500">
-        Tindakan berisiko yang ditahan Policy Engine. Review konten sebelum upload ada di Approval Center (Phase 8).
+        Tindakan berisiko yang ditahan Policy Engine. Review konten sebelum upload ada di Approval Center.
       </p>
       {error && (
         <div className="mt-3">
@@ -75,9 +77,21 @@ export function ActionQueue({ missionId, refreshKey = 0 }: { missionId: string |
             <p className="mt-1 text-xs text-slate-500">{item.policy_reason}</p>
             {canDecide &&
               (item.risk_level === "R3" ? (
-                <p className="mt-2 text-xs text-amber-300">
-                  Publikasi (R3) hanya dapat di-approve lewat Approval Center dengan Review Package (Phase 8).
-                </p>
+                <div className="mt-2 space-y-1 text-xs">
+                  <p className="text-amber-300">
+                    Publikasi (R3) tidak di-approve di sini. Setiap video disetujui sendiri-sendiri di Approval Center lewat
+                    Review Package-nya, lalu upload dijadwalkan di Publishing Center.
+                  </p>
+                  <p className="text-slate-400">
+                    Permintaan ini berasal dari tugas umum rencana misi. Menolaknya aman: hanya tugas umum ini yang dibatalkan,
+                    video dan approval di Approval Center tidak terpengaruh.
+                  </p>
+                  {inRouter && (
+                    <Link to="/approvals" className="inline-block text-sky-300 hover:underline">
+                      Buka Approval Center →
+                    </Link>
+                  )}
+                </div>
               ) : (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <input

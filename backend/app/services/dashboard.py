@@ -99,7 +99,7 @@ def build_dashboard_summary(
             available=True,
             note=(
                 f"{pending_total} tindakan R2–R5 + {plans_waiting} Mission Plan menunggu Manager. "
-                "Review konten upload: Approval Center (Phase 8)."
+                "Review konten upload: Approval Center."
             ),
         ),
         Metric(

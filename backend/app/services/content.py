@@ -1078,7 +1078,7 @@ def _metadata(db, settings, mission, artifact, version, workdir, employee) -> st
     )
     return (
         f"Metadata MOCK untuk {len(result['platforms'])} platform dibuat (hash {result['hash'][:12]}…). "
-        "Video SIAP DIREVIEW Manager — upload tetap menunggu approval (Phase 8)."
+        "Video SIAP DIREVIEW Manager — upload tetap menunggu approval di Approval Center."
     )
 
 

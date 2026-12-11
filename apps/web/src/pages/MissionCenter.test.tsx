@@ -261,7 +261,8 @@ describe("Mission Center, Mission Switcher, Policy & Kill Switch", () => {
     const items = await screen.findAllByTestId("action-request");
     expect(items).toHaveLength(2);
     expect(within(items[1]).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
-    expect(within(items[1]).getByText(/Approval Center/)).toBeInTheDocument();
+    expect(within(items[1]).getByText(/tidak di-approve di sini/)).toBeInTheDocument();
+    expect(within(items[1]).getByRole("link", { name: /Buka Approval Center/ })).toHaveAttribute("href", "/approvals");
     await userEvent.click(within(items[0]).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(decided).toBe("approve"));
   });
