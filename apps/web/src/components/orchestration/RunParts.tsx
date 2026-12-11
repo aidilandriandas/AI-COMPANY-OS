@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link, useInRouterContext } from "react-router-dom";
 import { api, ApiError } from "../../services/api";
 import type { RealtimeStatus } from "../../services/realtime";
 import { useAuthStore } from "../../stores/authStore";
@@ -147,6 +148,7 @@ export function RealtimeBadge({ status, attempts, pollSeconds }: { status: Realt
 const LEVEL_TONE = { info: "border-slate-800", warn: "border-amber-500/40", error: "border-rose-500/50" } as const;
 
 export function ActivityFeed({ events, emptyText = "Belum ada aktivitas." }: { events: OfficeEvent[]; emptyText?: string }) {
+  const inRouter = useInRouterContext();
   if (events.length === 0) return <p className="text-sm text-slate-500">{emptyText}</p>;
   return (
     <ol className="space-y-1.5" data-testid="activity-feed" aria-live="polite">
@@ -157,6 +159,11 @@ export function ActivityFeed({ events, emptyText = "Belum ada aktivitas." }: { e
             <time dateTime={e.created_at}>{formatDateTime(e.created_at)}</time>
           </div>
           <p className={e.level === "error" ? "text-rose-200" : e.level === "warn" ? "text-amber-100" : "text-slate-200"}>{e.message}</p>
+          {inRouter && e.run_id && (
+            <Link to={`/production?run=${e.run_id}`} className="text-[11px] text-indigo-300 hover:underline">
+              Lihat detail run →
+            </Link>
+          )}
         </li>
       ))}
     </ol>

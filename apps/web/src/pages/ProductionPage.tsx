@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ActivityFeed, ProviderLabel, RealtimeBadge, RUN_STATUS_LABELS, RunControls, RunStatusBadge, StepProgress } from "../components/orchestration/RunParts";
 import { Alert, Button, Card, formatDateTime } from "../components/ui";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
@@ -9,10 +9,20 @@ import { useAuthStore } from "../stores/authStore";
 import { useMissionStore } from "../stores/missionStore";
 import type { OfficeEvent, QueueStatus, RunStatus, TaskRun, TaskRunDetail } from "../types/api";
 
-type Filter = "active" | "failed" | "all";
-const FILTERS: Record<Filter, string> = { active: "Aktif", failed: "Gagal", all: "Semua" };
+type Filter = "active" | "all" | RunStatus;
+const TABS: Filter[] = ["active", "succeeded", "failed", "all"];
+const FILTER_LABELS: Record<string, string> = { active: "Aktif", all: "Semua", ...RUN_STATUS_LABELS };
+const isFilter = (v: string | null): v is Filter => v !== null && v in FILTER_LABELS;
 
-function QueueCard({ status, onRecovered }: { status: QueueStatus | null; onRecovered: () => void }) {
+function QueueCard({
+  status,
+  onRecovered,
+  onFilter,
+}: {
+  status: QueueStatus | null;
+  onRecovered: () => void;
+  onFilter: (status: RunStatus) => void;
+}) {
   const canManage = useAuthStore((s) => s.can("missions:manage"));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -51,9 +61,15 @@ function QueueCard({ status, onRecovered }: { status: QueueStatus | null; onReco
         )}
         <div className="flex flex-wrap gap-1.5">
           {(Object.keys(RUN_STATUS_LABELS) as RunStatus[]).map((s) => (
-            <span key={s} className="rounded border border-slate-800 px-2 py-0.5 text-xs text-slate-300">
+            <button
+              key={s}
+              type="button"
+              onClick={() => onFilter(s)}
+              title={`Tampilkan run berstatus ${RUN_STATUS_LABELS[s]}`}
+              className="rounded border border-slate-800 px-2 py-0.5 text-xs text-slate-300 hover:border-indigo-400 hover:text-indigo-200"
+            >
               {RUN_STATUS_LABELS[s]}: <b data-testid={`count-${s}`}>{status.counts[s] ?? 0}</b>
-            </span>
+            </button>
           ))}
         </div>
         {status.kill_switch_active && <Alert>Kill Switch global aktif: tugas berisiko R2–R5 berhenti sebelum langkah berikutnya.</Alert>}
@@ -170,22 +186,38 @@ export function ProductionPage() {
   const canManage = useAuthStore((s) => s.can("missions:manage"));
   const { missions, selectedId } = useMissionStore();
   const selected = missions.find((m) => m.id === selectedId) ?? null;
-  const [filter, setFilter] = useState<Filter>("active");
+  const [params, setParams] = useSearchParams();
+  const [filter, setFilter] = useState<Filter>(() => (isFilter(params.get("status")) ? (params.get("status") as Filter) : "active"));
   const [runs, setRuns] = useState<TaskRun[]>([]);
   const [status, setStatus] = useState<QueueStatus | null>(null);
   const [events, setEvents] = useState<OfficeEvent[]>([]);
-  const [detail, setDetail] = useState<string | null>(null);
+  const [detail, setDetail] = useState<string | null>(() => params.get("run"));
+
+  // Tautan dari Activity Feed / AI Office: /production?run=<id> membuka detail run itu
+  useEffect(() => {
+    const run = params.get("run");
+    if (run) setDetail(run);
+  }, [params]);
+
+  function showStatus(next: RunStatus) {
+    setFilter(next);
+    setParams({ status: next });
+    document.getElementById("task-runs")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  const loadSeq = useRef(0);
   const load = useCallback(() => {
+    const seq = ++loadSeq.current;
     Promise.all([
       api.runs.list({ mission_id: selectedId, status: filter === "all" ? undefined : filter, limit: 200 }),
       api.orchestration.status(),
     ])
       .then(([list, st]) => {
+        if (seq !== loadSeq.current) return; // jawaban usang (filter/misi sudah berganti)
         setRuns(list);
         setStatus(st);
         setError(null);
@@ -252,12 +284,13 @@ export function ProductionPage() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
-          <QueueCard status={status} onRecovered={load} />
+          <QueueCard status={status} onRecovered={load} onFilter={showStatus} />
+          <div id="task-runs" />
           <Card
             title="Task runs"
             actions={
               <div className="flex gap-1" role="tablist" aria-label="Filter run">
-                {(Object.keys(FILTERS) as Filter[]).map((f) => (
+                {(TABS.includes(filter) ? TABS : [...TABS, filter]).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -266,7 +299,7 @@ export function ProductionPage() {
                     onClick={() => setFilter(f)}
                     className={`rounded-lg px-2.5 py-1 text-xs ${filter === f ? "bg-indigo-500/20 text-indigo-200" : "text-slate-400 hover:bg-slate-800"}`}
                   >
-                    {FILTERS[f]}
+                    {FILTER_LABELS[f]}
                   </button>
                 ))}
               </div>
@@ -332,7 +365,16 @@ export function ProductionPage() {
           </div>
         </Card>
       </div>
-      {detail && <RunDetailDrawer runId={detail} onClose={() => setDetail(null)} onChanged={load} />}
+      {detail && (
+        <RunDetailDrawer
+          runId={detail}
+          onClose={() => {
+            setDetail(null);
+            if (params.has("run")) setParams({});
+          }}
+          onChanged={load}
+        />
+      )}
     </div>
   );
 }

@@ -247,6 +247,24 @@ describe("Phase 6: AI Office v2, Production Monitor, Workflow Studio", () => {
     expect(within(viewerRows[1]).queryByRole("button", { name: /Retry/ })).toBeNull();
   });
 
+  it("Production Monitor: angka antrean bisa diklik & ?run=<id> membuka detail run", async () => {
+    const fetchMock = mockBackend(
+      baseRoutes({
+        "GET /api/v1/runs/r1": () => json(200, { ...run(), steps: [] }),
+      }),
+    );
+    renderAt("/production?run=r1");
+    expect(await screen.findByTestId("run-detail")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Tutup detail run" }));
+    await waitFor(() => expect(screen.queryByTestId("run-detail")).toBeNull());
+
+    await userEvent.click(await screen.findByTitle("Tampilkan run berstatus Selesai"));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/v1/runs?") && String(url).includes("status=succeeded"))).toBe(true),
+    );
+    expect(screen.getByRole("tab", { name: "Selesai" })).toHaveAttribute("aria-selected", "true");
+  });
+
   it("Workflow Studio: risiko di bawah batas & hapus tahap wajib dinonaktifkan; simpan mengirim versi", async () => {
     const workflow: WorkflowView = {
       mission_id: "m1", mission_name: "Konten Sejarah", mission_status: "running", version: 1,
