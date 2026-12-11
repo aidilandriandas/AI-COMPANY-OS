@@ -235,7 +235,7 @@ def test_gemini_success_extracts_text_usage_and_cost() -> None:
     assert (result.input_tokens, result.output_tokens) == (1000, 200)
     assert result.cost == pytest.approx(1000 * 1.0 / 1e6 + 200 * 4.0 / 1e6)
     assert result.cost == gemini_cost((1.0, 4.0), 1000, 200)
-    assert str(seen["path"]).endswith("/models/gem-test:generateContent")
+    assert seen["path"] == "/v1beta/models/gem-test:generateContent"
     assert seen["key"] == GEMINI_KEY
     body = seen["body"]
     assert isinstance(body, dict)

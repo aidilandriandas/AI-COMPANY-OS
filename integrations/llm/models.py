@@ -15,6 +15,7 @@ from typing import Any
 
 from integrations.llm.chat import (
     ANTHROPIC_PRICES,
+    GEMINI_API_VERSION,
     LLMConfig,
     ProviderTransient,
     ProviderUnavailable,
@@ -42,6 +43,7 @@ def _gemini_models(config: LLMConfig, httpx_client: Any) -> list[ModelInfo]:
     if not config.gemini_api_key:
         raise ProviderUnavailable("API key Gemini belum diisi.")
     options: dict[str, Any] = {
+        "api_version": GEMINI_API_VERSION,
         "timeout": int(min(config.timeout_seconds, 30) * 1000),
         "retry_options": types.HttpRetryOptions(attempts=1),
     }

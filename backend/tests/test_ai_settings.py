@@ -60,7 +60,7 @@ def test_gemini_list_models_filters_generate_content_and_marks_price() -> None:
     config = LLMConfig(gemini_api_key=KEY, gemini_prices=(("gem-a", 1.0, 2.0),))
     models = list_models("gemini", config, client=httpx2.Client(transport=httpx2.MockTransport(handler)))
     assert models == [ModelInfo("gem-a", "Gem A", True), ModelInfo("gem-b", "Gem B", False)]
-    assert str(seen["path"]).endswith("/models") and seen["key"] == KEY
+    assert seen["path"] == "/v1beta/models" and seen["key"] == KEY
 
 
 def test_gemini_list_models_errors_never_leak_key() -> None:

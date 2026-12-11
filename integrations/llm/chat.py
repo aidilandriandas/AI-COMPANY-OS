@@ -302,6 +302,11 @@ _GEMINI_BLOCKED = frozenset(
 )
 
 
+#: Versi API yang dipakai dokumentasi resmi Gemini Developer API (fitur & model terbaru ada di sini).
+#: SDK memakai `v1` bila tidak diisi; daftar model dan panggilan memakai versi yang sama.
+GEMINI_API_VERSION = "v1beta"
+
+
 def gemini_price(config: LLMConfig, model: str) -> tuple[float, float] | None:
     for name, price_in, price_out in config.gemini_prices:
         if name == model:
@@ -342,6 +347,7 @@ class GeminiChatModel:
         from google.genai import types
 
         options: dict[str, Any] = {
+            "api_version": GEMINI_API_VERSION,
             "timeout": int(config.timeout_seconds * 1000),  # milidetik
             # ulangi 429/5xx/timeout jaringan beberapa kali sebelum dianggap gagal sementara
             "retry_options": types.HttpRetryOptions(attempts=attempts),
@@ -377,7 +383,10 @@ class GeminiChatModel:
                     f"API key Gemini ditolak ({code}). Periksa GEMINI_API_KEY."
                 ) from exc
             if code == 404:
-                raise ProviderUnavailable(f"Model Gemini '{self.model}' tidak ditemukan (404).") from exc
+                raise ProviderUnavailable(
+                    f"Model Gemini '{self.model}' tidak ditemukan atau tidak bisa dipakai untuk chat (404). "
+                    f"Pesan Google: {detail} — coba model lain."
+                ) from exc
             raise ProviderUnavailable(f"Gemini menolak permintaan ({code}): {detail}") from exc
         except (httpx.TimeoutException, httpx2.TimeoutException) as exc:
             raise ProviderTransient(
