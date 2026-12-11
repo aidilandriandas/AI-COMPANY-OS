@@ -23,6 +23,7 @@ interface Props {
 const inputClass = "w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400";
 
 let toolCache: ToolInfo[] | null = null;
+const CUSTOM = "__custom__";
 
 export function ProfileForm({ initial, mode, submitLabel, onSubmit, onCancel }: Props) {
   const [values, setValues] = useState<ProfileValues>(initial);
@@ -31,6 +32,7 @@ export function ProfileForm({ initial, mode, submitLabel, onSubmit, onCancel }: 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [providers, setProviders] = useState<AIProvidersView | null>(null);
+  const [manualModel, setManualModel] = useState(false);
 
   useEffect(() => {
     if (mode !== "employee") return;
@@ -54,6 +56,20 @@ export function ProfileForm({ initial, mode, submitLabel, onSubmit, onCancel }: 
 
   function set<K extends keyof ProfileValues>(key: K, value: ProfileValues[K]) {
     setValues((v) => ({ ...v, [key]: value }));
+  }
+
+  const detectable = ["gemini", "anthropic", "ollama"].includes(values.provider ?? "");
+  const providerState = detectable ? providers?.[values.provider as keyof AIProvidersView] : undefined;
+  // Harga Gemini bisa diisi setelah test → status harga dihitung ulang dari daftar harga terbaru
+  const detected = (providerState?.models ?? []).map((m) =>
+    values.provider === "gemini" ? { ...m, priced: Boolean(providerState?.prices?.[m.id]) } : m,
+  );
+  const selected = detected.find((m) => m.id === values.model);
+
+  function changeProvider(provider: string) {
+    // model provider lama (mis. "mock-default") tidak berlaku untuk provider baru
+    setValues((v) => ({ ...v, provider, model: provider === initial.provider ? initial.model : "" }));
+    setManualModel(false);
   }
 
   function toggleTool(key: string) {
@@ -156,7 +172,7 @@ export function ProfileForm({ initial, mode, submitLabel, onSubmit, onCancel }: 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1 block text-slate-400">Provider AI</span>
-            <select className={inputClass} value={values.provider} onChange={(e) => set("provider", e.target.value)}>
+            <select className={inputClass} value={values.provider} onChange={(e) => changeProvider(e.target.value)}>
               <option value="mock">mock (MOCK — tanpa biaya)</option>
               <option value="mock-alt">mock-alt (MOCK — tanpa biaya)</option>
               <option value="anthropic">anthropic (Claude — berbayar per token)</option>
@@ -170,23 +186,44 @@ export function ProfileForm({ initial, mode, submitLabel, onSubmit, onCancel }: 
           </label>
           <label className="block">
             <span className="mb-1 block text-slate-400">Model</span>
-            <input
-              maxLength={128}
-              className={inputClass}
-              value={values.model ?? ""}
-              list="detected-models-list"
-              placeholder={values.provider === "anthropic" ? "claude-opus-5-5" : values.provider === "ollama" ? "llama3.2" : values.provider === "gemini" ? "nama model Gemini" : "mock-default"}
-              onChange={(e) => set("model", e.target.value)}
-            />
-            <datalist id="detected-models-list">
-              {(providers?.[values.provider as keyof AIProvidersView]?.models ?? []).map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.priced === false ? `${m.label} — belum ada harga` : m.label}
-                </option>
-              ))}
-            </datalist>
-            {values.provider && ["gemini", "anthropic", "ollama"].includes(values.provider) && !providers?.[values.provider as keyof AIProvidersView]?.models.length && (
+            {detected.length > 0 && !manualModel ? (
+              <select
+                className={inputClass}
+                aria-label="Model"
+                value={detected.some((m) => m.id === values.model) ? values.model : ""}
+                onChange={(e) => (e.target.value === CUSTOM ? setManualModel(true) : set("model", e.target.value))}
+              >
+                <option value="">— pilih model —</option>
+                {detected.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.id}
+                    {m.priced === false ? " (belum ada harga)" : m.priced === null ? " (gratis)" : ""}
+                  </option>
+                ))}
+                <option value={CUSTOM}>Lainnya — ketik manual…</option>
+              </select>
+            ) : (
+              <input
+                maxLength={128}
+                className={inputClass}
+                aria-label="Model"
+                value={values.model ?? ""}
+                placeholder={values.provider === "anthropic" ? "claude-opus-5-5" : values.provider === "ollama" ? "llama3.2" : values.provider === "gemini" ? "nama model Gemini" : "mock-default"}
+                onChange={(e) => set("model", e.target.value)}
+              />
+            )}
+            {detectable && !detected.length && (
               <span className="mt-1 block text-xs text-slate-500">Klik "Test &amp; deteksi model" di Settings agar daftar model muncul di sini.</span>
+            )}
+            {selected?.priced === false && (
+              <span className="mt-1 block text-xs text-amber-300">
+                Model ini belum punya harga — isi di Settings › Provider AI (klik "isi harga"), kalau tidak akan ditolak.
+              </span>
+            )}
+            {manualModel && detected.length > 0 && (
+              <button type="button" className="mt-1 text-xs text-indigo-300 underline" onClick={() => setManualModel(false)}>
+                Pilih dari daftar model
+              </button>
             )}
           </label>
         </div>
