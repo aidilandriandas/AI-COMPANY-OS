@@ -108,6 +108,8 @@ import type {
 // Hanya URL publik backend. Rahasia TIDAK PERNAH disimpan di frontend.
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 const TIMEOUT_MS = 10_000;
+/** Permintaan yang menunggu jawaban model AI sungguhan (bisa lama, apalagi model yang "berpikir" dulu). */
+const AI_TIMEOUT_MS = 180_000;
 
 export class ApiError extends Error {
   constructor(
@@ -126,11 +128,15 @@ interface RequestOptions {
   body?: unknown;
   auth?: boolean;
   retryOn401?: boolean;
+  timeoutMs?: number;
 }
 
-async function rawRequest(path: string, { method = "GET", body, auth = true }: RequestOptions): Promise<Response> {
+async function rawRequest(
+  path: string,
+  { method = "GET", body, auth = true, timeoutMs = TIMEOUT_MS }: RequestOptions,
+): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const token = useAuthStore.getState().accessToken;
@@ -321,7 +327,11 @@ export const api = {
     update: (provider: string, body: AIProviderUpdate) =>
       request<AIProvidersView>(`/api/v1/settings/ai-providers/${provider}`, { method: "PUT", body }),
     test: (provider: string, body: { api_key?: string; ollama_base_url?: string }) =>
-      request<AIProviderTestResult>(`/api/v1/settings/ai-providers/${provider}/test`, { method: "POST", body }),
+      request<AIProviderTestResult>(`/api/v1/settings/ai-providers/${provider}/test`, {
+        method: "POST",
+        body,
+        timeoutMs: 60_000,
+      }),
   },
 
   tools: () => request<ToolInfo[]>("/api/v1/tools"),
@@ -454,6 +464,7 @@ export const api = {
       request<{ instruction: EmployeeMessage; reply: EmployeeMessage }>(`/api/v1/employees/${employeeId}/messages`, {
         method: "POST",
         body: { body, task_id: taskId ?? null },
+        timeoutMs: AI_TIMEOUT_MS, // balasan ditulis model AI sungguhan
       }),
   },
 

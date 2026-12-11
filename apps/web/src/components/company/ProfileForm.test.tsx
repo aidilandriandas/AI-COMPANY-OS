@@ -40,7 +40,7 @@ describe("ProfileForm model picker", () => {
   it("switching to gemini clears mock-default and offers detected models in a clickable dropdown", async () => {
     useAuthStore.setState({ accessToken: "tok", status: "authenticated" });
     mockFetch();
-    const onSubmit = vi.fn(async () => {});
+    const onSubmit = vi.fn(async (_values: ProfileValues) => {});
     const user = userEvent.setup();
     render(<ProfileForm initial={initial} mode="employee" submitLabel="Simpan profil" onSubmit={onSubmit} onCancel={() => {}} />);
 
