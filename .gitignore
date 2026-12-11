@@ -1,5 +1,6 @@
 # Rahasia
 .env
+manager-login.txt
 .env.*
 !.env.example
 

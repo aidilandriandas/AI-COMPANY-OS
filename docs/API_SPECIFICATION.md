@@ -315,5 +315,5 @@ Bila `SERVE_FRONTEND=true` dan `apps/web/dist` ada, `GET /` dan rute SPA lain di
 uv run python -m backend.app.cli --help
 ```
 
-`create-manager`, `setup-manager` (interaktif, untuk akun pertama), `reset-password`, `unlock`, `list-users`.
+`create-manager`, `setup-manager` (akun pertama otomatis: `admin` + password acak; `--interactive` untuk isi sendiri), `reset-password`, `unlock`, `list-users`.
 Password dibaca tanpa ditampilkan (atau dari variabel `AICOS_PASSWORD` untuk otomatisasi).

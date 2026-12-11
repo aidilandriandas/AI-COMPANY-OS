@@ -28,8 +28,8 @@ stop: ## Hentikan PostgreSQL + Redis
 migrate: ## Jalankan migrasi database
 	uv run alembic upgrade head
 
-manager: ## Buat akun Manager pertama (interaktif)
-	uv run python -m backend.app.cli setup-manager
+manager: ## Buat akun Manager pertama sendiri (interaktif)
+	uv run python -m backend.app.cli setup-manager --interactive
 
 users: ## Tampilkan daftar user
 	uv run python -m backend.app.cli list-users

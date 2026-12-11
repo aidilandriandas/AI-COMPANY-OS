@@ -5,7 +5,8 @@ Contoh (dari root repository):
     uv run python -m backend.app.cli reset-password --username manager
     uv run python -m backend.app.cli unlock --username manager
     uv run python -m backend.app.cli list-users
-    uv run python -m backend.app.cli setup-manager   (interaktif, dipakai skrip setup)
+    uv run python -m backend.app.cli setup-manager   (dipakai skrip setup: akun otomatis)
+    uv run python -m backend.app.cli setup-manager --interactive
 
 Password dibaca secara interaktif (tidak tampil di layar dan tidak tersimpan di riwayat shell).
 Untuk otomatisasi, password dapat diberikan lewat variabel environment AICOS_PASSWORD.
@@ -16,8 +17,10 @@ from __future__ import annotations
 import argparse
 import getpass
 import os
+import secrets
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlalchemy import func, select
 
@@ -121,12 +124,55 @@ def cmd_unlock(args: argparse.Namespace) -> None:
         print(f"Akun '{user.username}' dibuka kuncinya.")
 
 
-def cmd_setup_manager(_: argparse.Namespace) -> None:
-    """Interaktif: buat akun Manager pertama bila belum ada user sama sekali."""
+DEFAULT_USERNAME = "admin"
+DEFAULT_EMAIL = "admin@example.com"
+#: File login awal di root repository (di-.gitignore, izin 600). Hapus setelah password diganti.
+CREDENTIALS_FILE = Path(__file__).resolve().parents[2] / "manager-login.txt"
+
+
+def generate_password() -> str:
+    """Password acak mudah diketik: 4 blok × 5 karakter (±95 bit), tanpa huruf yang mirip (0/O, 1/l)."""
+    alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "-".join("".join(secrets.choice(alphabet) for _ in range(5)) for _ in range(4))
+
+
+def _create_default_manager() -> None:
+    password = generate_password()
+    os.environ["AICOS_PASSWORD"] = password
+    try:
+        cmd_create_manager(
+            argparse.Namespace(username=DEFAULT_USERNAME, email=DEFAULT_EMAIL, full_name="Human Manager")
+        )
+    finally:
+        os.environ.pop("AICOS_PASSWORD", None)
+    CREDENTIALS_FILE.write_text(
+        "AI Company OS — login Manager awal (dibuat otomatis oleh setup)\n"
+        f"Username: {DEFAULT_USERNAME}\nPassword: {password}\n\n"
+        "Segera ganti password di dashboard (menu Akun > Ganti password), lalu hapus file ini.\n",
+        encoding="utf-8",
+    )
+    try:
+        CREDENTIALS_FILE.chmod(0o600)
+    except OSError:  # Windows: izin POSIX tidak berlaku
+        pass
+    line = "=" * 60
+    print(f"\n{line}\n  LOGIN MANAGER (dibuat otomatis)\n  Username : {DEFAULT_USERNAME}")
+    print(f"  Password : {password}\n  Disimpan juga di: {CREDENTIALS_FILE.name}")
+    print(f"  Ganti password setelah login pertama, lalu hapus file itu.\n{line}\n")
+
+
+def cmd_setup_manager(args: argparse.Namespace) -> None:
+    """Buat akun Manager pertama bila belum ada user sama sekali.
+
+    Bawaan: otomatis (``admin`` + password acak, bukan password tetap). ``--interactive``: tanya data.
+    """
     with get_session_factory()() as db:
         if db.scalar(select(func.count()).select_from(User)):
             print("Akun sudah ada, langkah pembuatan Manager dilewati.")
             return
+    if not getattr(args, "interactive", False):
+        _create_default_manager()
+        return
     if not sys.stdin.isatty():
         print("Belum ada akun Manager. Buat dengan perintah create-manager (lihat dokumentasi).")
         return
@@ -165,7 +211,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--username", required=True)
     p.set_defaults(func=cmd_unlock)
 
-    p = sub.add_parser("setup-manager", help="Interaktif: buat Manager pertama bila belum ada user")
+    p = sub.add_parser("setup-manager", help="Buat Manager pertama bila belum ada user (otomatis)")
+    p.add_argument("--interactive", action="store_true", help="Tanya username/email/password")
     p.set_defaults(func=cmd_setup_manager)
 
     p = sub.add_parser("list-users", help="Tampilkan semua user")

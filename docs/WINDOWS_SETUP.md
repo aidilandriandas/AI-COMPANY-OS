@@ -61,6 +61,10 @@ uv run alembic upgrade head
 uv run python -m backend.app.cli setup-manager
 ```
 
+Akun dibuat otomatis: username `admin` dengan **password acak** (bukan password tetap). Password tampil sekali di
+terminal dan disimpan di `manager-login.txt` (root repository, izin `600`, tidak di-commit). Ganti password setelah
+login pertama (menu **Akun → Ganti password**), lalu hapus file itu.
+
 Membuat akun Manager tambahan / manual:
 
 ```powershell

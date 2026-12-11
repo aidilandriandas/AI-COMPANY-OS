@@ -26,7 +26,7 @@ docker compose up -d --wait
 info "Menjalankan migrasi database"
 uv run alembic upgrade head
 
-info "Akun Manager"
+info "Akun Manager (otomatis bila belum ada)"
 uv run python -m backend.app.cli setup-manager
 
 info "Setup selesai. Jalankan aplikasi: make dev   (atau scripts/linux/dev.sh)"

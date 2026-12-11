@@ -89,7 +89,12 @@ make setup
 3. Menginstal dependency Python (`uv sync`) dan frontend (`npm ci`).
 4. Menjalankan PostgreSQL + pgvector dan Redis di Docker (hanya di `127.0.0.1`).
 5. Menjalankan migrasi database.
-6. Bila belum ada akun, menanyakan username, email, dan password **Human Manager** pertama.
+6. Bila belum ada akun, membuat akun **Human Manager** pertama secara otomatis.
+
+Akun dibuat otomatis: username `admin` dengan **password acak** (bukan password tetap). Password tampil sekali di
+terminal dan disimpan di `manager-login.txt` (root repository, izin `600`, tidak di-commit). Ganti password setelah
+login pertama (menu **Akun → Ganti password**), lalu hapus file itu.
+Ingin mengisi sendiri username/password? Jalankan `make manager` sebelum setup (atau saat belum ada akun).
 
 Membuat akun Manager secara manual:
 

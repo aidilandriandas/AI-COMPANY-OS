@@ -131,7 +131,8 @@ Aturan ini terkunci dan tidak bisa dimatikan dari aplikasi.
 - **Hanya API/OAuth resmi.** Tidak ada otomasi browser atau scraping akun.
 - **Mode MOCK selalu diberi label "MOCK"**, sehingga hasil tiruan tidak pernah tampil seolah-olah hasil nyata.
 - **Biaya tidak pernah tercatat 0 diam-diam.** Model berbayar yang belum punya harga ditolak.
-- **Tidak ada akun atau password bawaan.** Akun Manager dibuat saat setup.
+- **Tidak ada password bawaan yang sama untuk semua orang.** Setup membuat akun `admin` dengan password acak yang unik
+  untuk instalasi Anda.
 
 Rincian: [docs/SECURITY.md](docs/SECURITY.md) · [docs/POLICY_AND_AUTONOMY.md](docs/POLICY_AND_AUTONOMY.md).
 
@@ -176,7 +177,7 @@ Panduan lengkap: [docs/LINUX_SETUP.md](docs/LINUX_SETUP.md).
    ```
 
 2. Setup sekali. Perintah ini memasang dependency, membuat `.env` dengan rahasia acak, menyalakan PostgreSQL/Redis,
-   menjalankan migrasi, lalu meminta Anda membuat akun Manager:
+   menjalankan migrasi, lalu **membuat akun Manager otomatis**:
 
    ```bash
    make setup
@@ -196,7 +197,7 @@ Perintah `make` lain:
 | `make infra` / `make stop` | Nyalakan / hentikan PostgreSQL + Redis |
 | `make backend` · `make worker` · `make frontend` | Jalankan satu bagian saja |
 | `make migrate` | Jalankan migrasi database |
-| `make manager` | Buat akun Manager pertama |
+| `make manager` | Buat akun Manager pertama sendiri (isi username & password manual) |
 | `make users` | Lihat daftar user |
 | `make test` | Semua tes (lint, backend, frontend, build, E2E) |
 | `make build` | Build frontend produksi |
@@ -241,7 +242,9 @@ Panduan lengkap: [docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md).
 
 ## Penggunaan pertama
 
-1. Buka **http://127.0.0.1:5173** dan login dengan akun Manager yang dibuat saat setup.
+1. Buka **http://127.0.0.1:5173** dan login dengan username `admin` serta password yang tampil di akhir setup
+   (juga tersimpan di file `manager-login.txt`). Setelah masuk, ganti password di menu **Akun → Ganti password**,
+   lalu hapus file `manager-login.txt`.
    Dokumentasi API interaktif ada di **http://127.0.0.1:8000/api/docs**.
 2. **Mission Center** → buat misi dari template (misalnya konten video atau website), lalu isi KPI dan anggaran.
 3. **Mission Builder** → AI CEO menyusun rencana. Periksa, lalu setujui.
@@ -407,7 +410,8 @@ Langkah restore: [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
 
 | Masalah | Solusi |
 |---|---|
-| Lupa password Manager | `uv run python -m backend.app.cli reset-password --username manager` |
+| Lupa password `admin` / file `manager-login.txt` hilang | `uv run python -m backend.app.cli reset-password --username admin` |
+| Lupa password Manager lain | `uv run python -m backend.app.cli reset-password --username manager` |
 | Backend gagal konek database | Pastikan Docker menyala, lalu jalankan `make infra` (Linux) atau `docker compose up -d` |
 | Tugas karyawan tidak jalan | Pastikan **worker** berjalan (`make worker` / `start-worker.ps1`), dan cek Kill Switch tidak aktif |
 | Video gagal dirender | Pastikan `ffmpeg` dan `espeak-ng` terpasang dan ada di PATH |
