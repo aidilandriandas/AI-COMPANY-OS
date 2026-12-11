@@ -309,6 +309,7 @@ Saat setup, `.env` dibuat dari `.env.example`. **Jangan pernah commit `.env` ke 
 | `BRAIN_VAULT_PATH` | Lokasi vault Brain (bawaan `./brain`) |
 | `PUBLISHING_ENABLED` | Mengaktifkan penjadwal publishing |
 | `SERVE_FRONTEND` | Backend ikut menyajikan dashboard (dipakai aplikasi desktop) |
+| `WEB_HOST` | `0.0.0.0` agar dashboard bisa dibuka dari komputer lain di jaringan lokal (bawaan hanya komputer ini) |
 
 Daftar lengkap beserta nilai bawaan dan batasnya: [docs/ENVIRONMENT_CONFIGURATION.md](docs/ENVIRONMENT_CONFIGURATION.md).
 
@@ -417,6 +418,8 @@ Langkah restore: [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
 | Video gagal dirender | Pastikan `ffmpeg` dan `espeak-ng` terpasang dan ada di PATH |
 | Provider berstatus `NOT_CONFIGURED` | Isi key di `.env` backend, lalu restart backend dan worker |
 | "Model tanpa harga ditolak" | Tambahkan model itu ke `GEMINI_PRICES` (untuk Gemini) |
+| Dashboard tidak bisa dibuka dari komputer lain (`ERR_CONNECTION_REFUSED`) | Bawaan hanya bisa dibuka dari server itu sendiri. Isi `WEB_HOST=0.0.0.0` di `.env`, jalankan ulang `make dev`, buka `http://<IP-server>:5173`, dan izinkan port 5173 di firewall (`sudo ufw allow 5173/tcp` bila memakai ufw) |
+| Vite: `react-markdown` tidak ditemukan | Dependency frontend belum diperbarui setelah `git pull`. `make dev` sekarang menjalankan `npm ci` otomatis; manual: `cd apps/web && npm ci` |
 | Semua sesi logout setelah restart | Isi `JWT_SECRET` di `.env` (setup mengisinya otomatis) |
 
 ---

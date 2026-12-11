@@ -43,6 +43,7 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `REDIS_URL` | `redis://127.0.0.1:6379/0` | |
 | | `POSTGRES_*`, `REDIS_PORT` | lihat `.env.example` | Dipakai `docker-compose.yml` |
 | | `HEALTH_CHECK_TIMEOUT_SECONDS` | `3` | |
+| | `WEB_HOST` | `127.0.0.1` | Alamat dashboard dev (Vite). `0.0.0.0` = bisa dibuka dari komputer lain di LAN (`http://<IP-server>:5173`); API tetap hanya lokal, diakses lewat proxy Vite. Hanya untuk LAN tepercaya (HTTP tanpa enkripsi) |
 | Auth | `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | 1–120 |
 | | `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | 1–30 |
 | | `LOGIN_MAX_FAILED_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` | |

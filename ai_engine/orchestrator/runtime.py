@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import operator
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Annotated, Any, Protocol, TypedDict
@@ -48,10 +49,23 @@ def open_checkpointer(database_url: str) -> Iterator[PostgresSaver]:
         yield saver
 
 
-def setup_checkpointer(database_url: str) -> None:
-    """Membuat/memigrasi tabel checkpoint LangGraph (idempoten)."""
-    with open_checkpointer(database_url) as saver:
-        saver.setup()
+def setup_checkpointer(database_url: str, attempts: int = 3) -> None:
+    """Membuat/memigrasi tabel checkpoint LangGraph (idempoten).
+
+    API dan worker memanggil ini bersamaan saat start pertama; yang kalah balapan mendapat
+    UniqueViolation di ``checkpoint_migrations``. Coba lagi: migrasi yang sudah dicatat proses lain dilewati.
+    """
+    from psycopg import errors as pg_errors
+
+    for attempt in range(1, attempts + 1):
+        try:
+            with open_checkpointer(database_url) as saver:
+                saver.setup()
+            return
+        except (pg_errors.UniqueViolation, pg_errors.DuplicateTable, pg_errors.DuplicateObject):
+            if attempt == attempts:
+                raise
+            time.sleep(0.5 * attempt)
 
 
 def build_task_graph(steps: list[StepDef], execute: StepExecutor) -> StateGraph:

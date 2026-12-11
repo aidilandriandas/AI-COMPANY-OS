@@ -148,6 +148,14 @@ Deploy sungguhan ke Netlify: isi `NETLIFY_AUTH_TOKEN` di `.env` lalu restart bac
 atau manual (unduh ZIP). Lihat [WEBSITE_STARTUP.md](WEBSITE_STARTUP.md). Setelah `git pull`, jalankan
 `uv run alembic upgrade head` (migrasi `0009`).
 
+
+### Membuka dashboard dari komputer lain (LAN)
+
+Bawaan dashboard hanya bisa dibuka di server itu sendiri (`127.0.0.1`). Untuk membukanya dari komputer lain di jaringan
+lokal, isi `WEB_HOST=0.0.0.0` di `.env`, jalankan ulang `make dev`, lalu buka `http://<IP-server>:5173` (alamatnya
+ditampilkan saat `make dev` mulai). Bila memakai firewall: `sudo ufw allow 5173/tcp`. API (port 8000) tetap hanya
+lokal dan diakses lewat proxy dashboard. Gunakan hanya di jaringan tepercaya: koneksi HTTP tidak terenkripsi.
+
 ## 4. Membuka Brain di Obsidian
 
 Obsidian → **Open folder as vault** → pilih folder `brain` di dalam repository.

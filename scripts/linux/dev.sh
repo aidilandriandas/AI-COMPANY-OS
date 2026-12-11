@@ -17,4 +17,9 @@ scripts/linux/start-backend.sh & pids+=($!)
 scripts/linux/start-worker.sh & pids+=($!)
 scripts/linux/start-frontend.sh & pids+=($!)
 info "Dashboard: http://127.0.0.1:5173   API: http://127.0.0.1:8000/api/docs   (Ctrl+C untuk berhenti)"
+if [ "$(env_value WEB_HOST 127.0.0.1)" = "0.0.0.0" ]; then
+  for ip in $(hostname -I 2>/dev/null); do
+    case "$ip" in *:*) ;; *) info "Dari komputer lain di jaringan: http://$ip:5173" ;; esac
+  done
+fi
 wait -n "${pids[@]}"
