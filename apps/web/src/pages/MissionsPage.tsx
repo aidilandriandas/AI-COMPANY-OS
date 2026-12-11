@@ -165,8 +165,9 @@ function MissionDetail({ mission, onChange }: { mission: Mission; onChange: (m: 
         <p className="mt-3 whitespace-pre-wrap text-sm text-slate-300">{mission.goal}</p>
         {mission.status === "running" && (
           <p className="mt-2 text-xs text-slate-500">
-            Status “Berjalan” menandai misi aktif. AI Employee sudah dapat direkrut &amp; ditugaskan; eksekusi tugas oleh agent
-            (workflow runtime) dibangun di Phase 6.
+            Status “Berjalan” menandai misi aktif. Hasil tiap tugas ada di <b>Production Monitor</b> (klik nama tugas) dan catatan
+            Brain misi ini. Video sungguhan hanya dibuat oleh misi template <b>Content Factory</b> lewat Content &amp; Assets ›
+            Buat video baru.
           </p>
         )}
         <dl className="mt-3 grid grid-cols-2 gap-y-1 text-sm sm:grid-cols-4">

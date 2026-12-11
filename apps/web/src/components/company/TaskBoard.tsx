@@ -87,7 +87,7 @@ export function TaskBoard({ mission, refreshKey = 0 }: { mission: Mission; refre
       </Card>
 
       <Card title="Tugas">
-        <p className="mb-2 text-xs text-slate-500">Tugas berhenti di “Ditugaskan” sampai runtime agent (Phase 6) mengerjakannya. Risiko tugas tidak boleh melebihi batas risiko employee.</p>
+        <p className="mb-2 text-xs text-slate-500">Tugas berstatus “Ditugaskan” dikerjakan runtime agent saat misi dijalankan; hasilnya ada di Production Monitor. Risiko tugas tidak boleh melebihi batas risiko employee.</p>
         {error && (
           <div className="mb-2">
             <Alert>{error}</Alert>

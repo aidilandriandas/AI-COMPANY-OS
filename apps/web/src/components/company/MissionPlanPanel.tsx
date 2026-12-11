@@ -198,7 +198,7 @@ function PlanView({ plan }: { plan: MissionPlan }) {
         </ul>
       </div>
       <div>
-        <p className="mb-1 text-slate-400">Workflow (dijalankan runtime Phase 6)</p>
+        <p className="mb-1 text-slate-400">Workflow (dijalankan runtime agent)</p>
         <ol className="space-y-1">
           {content.workflow.map((s, i) => (
             <li key={s.key} className="flex flex-wrap items-center gap-2">
@@ -375,7 +375,7 @@ export function MissionPlanPanel({ mission, onMissionChange }: { mission: Missio
                     void run(async () => {
                       const result = await api.plans.approve(proposed.id, note);
                       setNote("");
-                      return `Rencana di-approve: ${result.hired.length} AI Employee direkrut, ${result.tasks_created} tugas dibuat. Eksekusi tugas oleh agent dibangun di Phase 6.`;
+                      return `Rencana di-approve: ${result.hired.length} AI Employee direkrut, ${result.tasks_created} tugas dibuat. Jalankan misi lalu pantau hasilnya di Production Monitor.`;
                     });
                   }}
                 >
