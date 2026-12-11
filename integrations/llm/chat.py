@@ -181,7 +181,8 @@ class AnthropicChatModel:
             )
         if not config.anthropic_api_key:
             raise ProviderUnavailable(
-                "ANTHROPIC_API_KEY belum diisi di .env backend. Tidak ada panggilan API yang dilakukan."
+                "API key Anthropic belum diisi (Settings › Provider AI atau ANTHROPIC_API_KEY di .env). "
+                "Tidak ada panggilan API."
             )
         import anthropic
 
@@ -328,14 +329,14 @@ class GeminiChatModel:
         price = gemini_price(config, self.model)
         if price is None:
             raise ProviderUnavailable(
-                f"Harga model Gemini '{self.model}' belum diisi di GEMINI_PRICES (.env backend) — "
-                "biaya tidak bisa dicatat. Salin harga input/output per 1 juta token dari halaman harga "
-                "resmi Google. "
-                "Tidak ada panggilan API."
+                f"Harga model Gemini '{self.model}' belum diisi (Settings › Provider AI, atau GEMINI_PRICES "
+                "di .env) — biaya tidak bisa dicatat. Salin harga input/output per 1 juta token dari halaman "
+                "harga resmi Google. Tidak ada panggilan API."
             )
         if not config.gemini_api_key:
             raise ProviderUnavailable(
-                "GEMINI_API_KEY belum diisi di .env backend. Tidak ada panggilan API yang dilakukan."
+                "API key Gemini belum diisi (Settings › Provider AI atau GEMINI_API_KEY di .env). "
+                "Tidak ada panggilan API."
             )
         from google import genai
         from google.genai import types

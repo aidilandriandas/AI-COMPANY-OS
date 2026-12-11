@@ -303,6 +303,14 @@ Izin: baca keuangan/analitik/kantor = `missions:read`; ubah batas, rapat, layout
 | POST | `/api/v1/system/housekeeping/run` | Jalankan job terjadwal yang jatuh tempo sekarang |
 | GET | `/api/v1/integrations?mission_id=` | Status koneksi (AI, publishing, hosting, alat lokal) + registry tools & pemegangnya |
 
+Provider AI dari Settings:
+
+| Metode | Path | Keterangan |
+|---|---|---|
+| GET | `/api/v1/settings/ai-providers` | `settings:read`. Per provider: `has_key`, `key_source` (`settings`/`env`), `key_hint` (4 karakter terakhir), harga Gemini, model terdeteksi. **Key tidak pernah dikirim** |
+| PUT | `/api/v1/settings/ai-providers/{anthropic,gemini,ollama}` | `settings:manage`. `{"api_key"}` / `{"clear_key": true}` / `{"gemini_prices": {"model": [in, out]}}` / `{"ollama_base_url"}`. Disimpan terenkripsi, dicatat di audit (tanpa key) |
+| POST | `/api/v1/settings/ai-providers/{provider}/test` | `settings:manage`. `{"api_key"?}` (key yang baru diketik, tidak disimpan). Meminta daftar model ke provider (gratis). Hasil `{"ok", "message", "models": [{"id","label","priced"}]}`; model disimpan untuk form karyawan |
+
 Provider karyawan (`PUT /api/v1/employees/{id}`): `mock`, `mock-alt`, `anthropic`, `gemini`, `ollama`; lainnya → `422` dengan
 `supported`. Untuk `gemini` dan `ollama` field `model` wajib diisi. `provider_state`: `MOCK` / `LOCAL` / `CONFIGURED` / `NOT_CONFIGURED`. Key tidak pernah dikirim ke klien.
 

@@ -75,10 +75,10 @@ def provider_status(kind: str, provider: str, has_api_key: bool = False) -> Prov
                 kind,
                 name,
                 "CONFIGURED",
-                "Claude (Anthropic) — API key ada di .env backend. Berbayar per token; dicatat di Finance.",
+                "Claude (Anthropic) — API key tersimpan di backend. Berbayar per token; dicatat di Finance.",
             )
         return ProviderStatus(
-            kind, name, "NOT_CONFIGURED", "ANTHROPIC_API_KEY belum diisi di .env backend."
+            kind, name, "NOT_CONFIGURED", "API key Anthropic belum diisi (Settings › Provider AI atau .env)."
         )
     if kind == "ai" and name == "gemini":
         if has_api_key:
@@ -86,10 +86,12 @@ def provider_status(kind: str, provider: str, has_api_key: bool = False) -> Prov
                 kind,
                 name,
                 "CONFIGURED",
-                "Gemini (Google) — API key ada di .env backend. Berbayar per token sesuai GEMINI_PRICES; "
+                "Gemini (Google) — API key tersimpan di backend. Berbayar per token sesuai harga yang diisi; "
                 "dicatat di Finance.",
             )
-        return ProviderStatus(kind, name, "NOT_CONFIGURED", "GEMINI_API_KEY belum diisi di .env backend.")
+        return ProviderStatus(
+            kind, name, "NOT_CONFIGURED", "API key Gemini belum diisi (Settings › Provider AI atau .env)."
+        )
     if kind == "ai" and name == "ollama":
         return ProviderStatus(
             kind, name, "LOCAL", "Ollama di komputer ini (OLLAMA_BASE_URL). Tanpa biaya, tanpa key."

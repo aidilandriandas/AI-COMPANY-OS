@@ -179,13 +179,14 @@ def test_real_provider_status_is_honest() -> None:
 
 def test_anthropic_key_is_backend_only(monkeypatch: pytest.MonkeyPatch) -> None:
     from backend.app.core.config import Settings
+    from backend.app.services.ai_credentials import EMPTY
     from backend.app.services.llm import ai_status, llm_config
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_KEY)
     settings = Settings()
-    assert llm_config(settings).anthropic_api_key == FAKE_KEY
+    assert llm_config(settings, EMPTY).anthropic_api_key == FAKE_KEY
     assert FAKE_KEY in settings.secret_values()  # disensor dari log
-    status = ai_status(settings, "anthropic")
+    status = ai_status(settings, "anthropic", EMPTY)
     assert status.state == "CONFIGURED" and FAKE_KEY not in status.detail
 
 
@@ -296,15 +297,16 @@ def test_gemini_refuses_without_key_price_or_model_without_calling() -> None:
 
 def test_gemini_settings_backend_only(monkeypatch: pytest.MonkeyPatch) -> None:
     from backend.app.core.config import Settings
+    from backend.app.services.ai_credentials import EMPTY
     from backend.app.services.llm import ai_status, llm_config
 
     monkeypatch.setenv("GEMINI_API_KEY", GEMINI_KEY)
     monkeypatch.setenv("GEMINI_PRICES", '{"gem-test": [1.0, 4.0]}')
     settings = Settings()
-    config = llm_config(settings)
+    config = llm_config(settings, EMPTY)
     assert config.gemini_api_key == GEMINI_KEY and config.gemini_prices == (("gem-test", 1.0, 4.0),)
     assert GEMINI_KEY in settings.secret_values()
-    status = ai_status(settings, "gemini")
+    status = ai_status(settings, "gemini", EMPTY)
     assert status.state == "CONFIGURED" and GEMINI_KEY not in status.detail
     monkeypatch.setenv("GEMINI_PRICES", "bukan json")
     with pytest.raises(ValueError, match="GEMINI_PRICES"):

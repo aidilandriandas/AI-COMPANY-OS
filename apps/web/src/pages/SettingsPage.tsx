@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { MODE_LABELS, PolicyTable } from "../components/missions/PolicyTable";
+import { AIProvidersCard } from "../components/settings/AIProviders";
 import { Alert, Button, Card, formatDateTime } from "../components/ui";
 import { api, ApiError } from "../services/api";
 import { useAuthStore } from "../stores/authStore";
@@ -312,6 +313,7 @@ export function SettingsPage() {
     <div className="space-y-4">
       {error && <Alert>{error}</Alert>}
       <GlobalKillSwitch />
+      <AIProvidersCard />
       <Card title="Policy Engine — kebijakan global R0–R5">
         <p className="mb-3 text-xs text-slate-500">
           Override per misi diatur di Mission Center. AI Employee (termasuk AI CEO) tidak dapat mengubah policy atau
@@ -330,8 +332,8 @@ export function SettingsPage() {
             <Card title="Provider">
               <ReadOnlyList items={view.providers} />
               <p className="mt-2 text-xs text-slate-500">
-                Kredensial provider hanya disimpan di backend (.env) dan tidak pernah dikirim ke dashboard. Pengelolaan
-                kredensial terenkripsi dari dashboard menyusul bersama integrasi provider nyata.
+                Kredensial provider hanya disimpan di backend (.env atau terenkripsi lewat kartu Provider AI) dan tidak
+                pernah dikirim ke dashboard.
               </p>
             </Card>
           </div>

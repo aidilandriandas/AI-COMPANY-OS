@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import uuid
-from typing import Literal
+from dataclasses import replace
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -35,10 +37,14 @@ from backend.app.schemas.mission import (
     SettingsUpdate,
 )
 from backend.app.security.deps import CurrentUser, require_permission
+from backend.app.services import ai_credentials, runtime_settings
 from backend.app.services import missions as mission_service
 from backend.app.services import policy as policy_service
-from backend.app.services import runtime_settings
 from backend.app.services.audit import RequestContext
+from backend.app.services.errors import ValidationFailed
+from backend.app.services.llm import llm_config
+from integrations.llm.chat import ProviderError
+from integrations.llm.models import DETECTABLE_PROVIDERS, list_models
 from integrations.llm.registry import provider_status
 
 router = APIRouter(prefix="/api/v1")
@@ -529,3 +535,95 @@ def update_settings(
         context=RequestContext.from_request(request),
     )
     return _settings_out(db, settings, current)
+
+
+# --- Provider AI (key diisi dari Settings, disimpan terenkripsi di backend) ---
+
+
+class AIProviderUpdate(BaseModel):
+    api_key: str | None = Field(default=None, max_length=512)
+    clear_key: bool = False
+    gemini_prices: dict[str, tuple[float, float]] | None = None
+    ollama_base_url: str | None = Field(default=None, max_length=300)
+
+
+class AIProviderTest(BaseModel):
+    #: Key yang baru diketik (belum disimpan). Kosong = pakai key yang tersimpan / .env.
+    api_key: str | None = Field(default=None, max_length=512)
+    ollama_base_url: str | None = Field(default=None, max_length=300)
+
+
+class DetectedModel(BaseModel):
+    id: str
+    label: str
+    priced: bool | None
+
+
+class AIProviderTestResult(BaseModel):
+    ok: bool
+    message: str
+    models: list[DetectedModel] = []
+
+
+@router.get("/settings/ai-providers", tags=["settings"])
+def get_ai_providers(
+    _: CurrentUser = Depends(require_permission("settings:read")),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Status kredensial per provider. Key TIDAK PERNAH dikirim — hanya 'tersimpan' + 4 karakter terakhir."""
+    return ai_credentials.view(db, settings)
+
+
+@router.put("/settings/ai-providers/{provider}", tags=["settings"])
+def update_ai_provider(
+    provider: str,
+    body: AIProviderUpdate,
+    request: Request,
+    current: CurrentUser = Depends(require_permission("settings:manage")),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    return ai_credentials.update(
+        db,
+        settings,
+        actor_of(current),
+        provider,
+        api_key=body.api_key,
+        clear_key=body.clear_key,
+        gemini_prices=body.gemini_prices,
+        ollama_base_url=body.ollama_base_url,
+        context=RequestContext.from_request(request),
+    )
+
+
+@router.post("/settings/ai-providers/{provider}/test", response_model=AIProviderTestResult, tags=["settings"])
+def test_ai_provider(
+    provider: str,
+    body: AIProviderTest,
+    _: CurrentUser = Depends(require_permission("settings:manage")),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AIProviderTestResult:
+    """Uji key lewat DAFTAR MODEL (gratis, tanpa token). Hasilnya disimpan untuk form karyawan."""
+    if provider not in DETECTABLE_PROVIDERS:
+        raise ValidationFailed(f"Provider '{provider}' tidak mendukung test.")
+    config = llm_config(settings, ai_credentials.read_overrides(db, settings))
+    if body.api_key and body.api_key.strip():
+        config = replace(config, **{f"{provider}_api_key": body.api_key.strip()})
+    if provider == "ollama" and body.ollama_base_url and body.ollama_base_url.strip():
+        config = replace(config, ollama_base_url=body.ollama_base_url.strip())
+    try:
+        models = list_models(provider, config)
+    except ProviderError as exc:
+        return AIProviderTestResult(ok=False, message=str(exc))
+    detected = [DetectedModel(id=m.id, label=m.label, priced=m.priced) for m in models]
+    ai_credentials.save_detected_models(db, provider, [d.model_dump() for d in detected])
+    if not detected:
+        message = "Terhubung, tetapi tidak ada model yang bisa dipakai."
+        if provider == "ollama":
+            message += " Unduh model dulu, mis.: ollama pull <nama-model>."
+        return AIProviderTestResult(ok=True, message=message)
+    return AIProviderTestResult(
+        ok=True, message=f"Terhubung. {len(detected)} model terdeteksi.", models=detected
+    )

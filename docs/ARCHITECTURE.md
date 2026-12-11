@@ -331,3 +331,7 @@ approve ─▶ job "website" (mock | netlify | manual) ─▶ record_deploy → 
     resmi tidak bisa diverifikasi dari lingkungan pengembangan dan harga berubah-ubah, jadi tidak ada angka bawaan di kode;
     model tanpa harga ditolak. 429/5xx/timeout = sementara (retry), 401/403/404/400 = permanen; jawaban yang diblokir
     filter keamanan = gagal permanen tetapi biaya tetap dicatat. Token thinking dihitung sebagai output.
+74. **API key provider AI bisa diisi dari Settings, disimpan terenkripsi di database backend**: memudahkan Manager
+    tanpa SSH/edit `.env`, tanpa melanggar aturan key hanya di backend — key dienkripsi Fernet (`ENCRYPTION_KEY`), API
+    tidak pernah mengembalikannya, hanya Manager yang boleh mengubah/menguji. Nilai Settings mengalahkan `.env`.
+    Tombol test memakai endpoint daftar model (gratis, tanpa token) sehingga menguji key tanpa biaya diam-diam.

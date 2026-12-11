@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../services/api";
-import type { AgentTemplateInput, RiskLevel, ToolInfo } from "../../types/api";
+import type { AgentTemplateInput, AIProvidersView, RiskLevel, ToolInfo } from "../../types/api";
 import { Alert, Button } from "../ui";
 import { RISK_LEVELS, splitList } from "./labels";
 
@@ -30,6 +30,16 @@ export function ProfileForm({ initial, mode, submitLabel, onSubmit, onCancel }: 
   const [tools, setTools] = useState<ToolInfo[] | null>(toolCache);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [providers, setProviders] = useState<AIProvidersView | null>(null);
+
+  useEffect(() => {
+    if (mode !== "employee") return;
+    // Model yang terdeteksi lewat tombol test di Settings → pilihan model (key tidak pernah ikut)
+    api.aiProviders
+      .get()
+      .then(setProviders)
+      .catch(() => setProviders(null));
+  }, [mode]);
 
   useEffect(() => {
     if (toolCache) return;
@@ -154,7 +164,8 @@ export function ProfileForm({ initial, mode, submitLabel, onSubmit, onCancel }: 
               <option value="ollama">ollama (model lokal — tanpa biaya)</option>
             </select>
             <span className="mt-1 block text-xs text-slate-500">
-              API key hanya di .env backend (ANTHROPIC_API_KEY / GEMINI_API_KEY), tidak pernah di browser. Biaya dicatat di Finance.
+              API key diisi di Settings › Provider AI (atau .env backend), tidak pernah disimpan di browser. Biaya dicatat di
+              Finance.
             </span>
           </label>
           <label className="block">
@@ -163,9 +174,20 @@ export function ProfileForm({ initial, mode, submitLabel, onSubmit, onCancel }: 
               maxLength={128}
               className={inputClass}
               value={values.model ?? ""}
+              list="detected-models-list"
               placeholder={values.provider === "anthropic" ? "claude-opus-5-5" : values.provider === "ollama" ? "llama3.2" : values.provider === "gemini" ? "nama model Gemini" : "mock-default"}
               onChange={(e) => set("model", e.target.value)}
             />
+            <datalist id="detected-models-list">
+              {(providers?.[values.provider as keyof AIProvidersView]?.models ?? []).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.priced === false ? `${m.label} — belum ada harga` : m.label}
+                </option>
+              ))}
+            </datalist>
+            {values.provider && ["gemini", "anthropic", "ollama"].includes(values.provider) && !providers?.[values.provider as keyof AIProvidersView]?.models.length && (
+              <span className="mt-1 block text-xs text-slate-500">Klik "Test &amp; deteksi model" di Settings agar daftar model muncul di sini.</span>
+            )}
           </label>
         </div>
       )}

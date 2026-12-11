@@ -33,6 +33,9 @@ import type {
   PolicyView,
   RiskLevel,
   SettingsView,
+  AIProvidersView,
+  AIProviderTestResult,
+  AIProviderUpdate,
   BrainCommit,
   BrainContext,
   BrainContextRequest,
@@ -310,6 +313,15 @@ export const api = {
     get: () => request<SettingsView>("/api/v1/settings"),
     update: (values: Record<string, number | null>, reset: string[] = []) =>
       request<SettingsView>("/api/v1/settings", { method: "PATCH", body: { values, reset } }),
+  },
+
+  /** Kredensial provider AI: key dikirim SEKALI ke backend (disimpan terenkripsi), tidak pernah dikirim balik. */
+  aiProviders: {
+    get: () => request<AIProvidersView>("/api/v1/settings/ai-providers"),
+    update: (provider: string, body: AIProviderUpdate) =>
+      request<AIProvidersView>(`/api/v1/settings/ai-providers/${provider}`, { method: "PUT", body }),
+    test: (provider: string, body: { api_key?: string; ollama_base_url?: string }) =>
+      request<AIProviderTestResult>(`/api/v1/settings/ai-providers/${provider}/test`, { method: "POST", body }),
   },
 
   tools: () => request<ToolInfo[]>("/api/v1/tools"),

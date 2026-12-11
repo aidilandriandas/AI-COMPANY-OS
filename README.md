@@ -120,7 +120,8 @@ Aturan ini terkunci dan tidak bisa dimatikan dari aplikasi.
 
 ## Prinsip keamanan
 
-- **API key hanya di `.env` backend.** Key tidak pernah ada di frontend, aplikasi desktop, atau variabel `VITE_`.
+- **API key hanya di backend**: di `.env`, atau diisi dari Settings dan disimpan terenkripsi. Key tidak pernah ada di
+  frontend, aplikasi desktop, atau variabel `VITE_`, dan tidak pernah dikirim balik ke dashboard.
   Rahasia disensor di log dan tidak pernah dikirim ke browser.
 - **Tidak ada upload tanpa persetujuan.** Ketiga pengaturan berikut terkunci:
   - `REQUIRE_MANAGER_REVIEW_BEFORE_UPLOAD=true`
@@ -271,7 +272,22 @@ Provider dipilih **per karyawan** di halaman **AI Employees**. Status tiap provi
 | `gemini` (Google) | Berbayar per token, tercatat di Finance | `GEMINI_API_KEY` dan `GEMINI_PRICES` |
 | `ollama` (lokal) | Gratis, jalan di komputer Anda | `OLLAMA_BASE_URL` (server Ollama harus berjalan) |
 
-**Contoh mengaktifkan Gemini:**
+**Cara termudah — dari dashboard (Settings › Provider AI):**
+
+![Settings › Provider AI](docs/images/settings-ai-providers.png)
+
+1. Login sebagai Manager, buka **Settings**, lalu kartu **Provider AI — API key & model**.
+2. Tempel API key (Gemini / Claude), atau isi URL server Ollama.
+3. Klik **Test & deteksi model**. Aplikasi meminta daftar model ke provider (gratis, tanpa token) dan menampilkan model
+   yang bisa dipakai. Kalau key salah, pesan errornya langsung muncul.
+4. Klik **Simpan key**. Key disimpan **terenkripsi** di backend dan tidak pernah dikirim balik ke dashboard (hanya 4
+   karakter terakhir yang tampil).
+5. Untuk Gemini: isi harga per 1 juta token untuk model yang akan dipakai (klik *isi harga* di samping model).
+6. Di **AI Employees**, pilih provider dan model. Model yang terdeteksi muncul sebagai pilihan.
+
+Nilai dari Settings mengalahkan `.env`. Kalau key di Settings dihapus, nilai di `.env` berlaku lagi.
+
+**Alternatif — lewat `.env` (contoh Gemini):**
 
 1. Buat API key di Google AI Studio.
 2. Isi `.env` backend. Ambil harga dari halaman harga resmi Google, dalam USD per 1 juta token, format

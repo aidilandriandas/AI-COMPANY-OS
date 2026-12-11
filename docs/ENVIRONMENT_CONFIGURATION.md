@@ -54,7 +54,7 @@ kosong di development, backend memakai rahasia sementara (dengan peringatan di l
 | | `ANTHROPIC_API_KEY` | kosong | Key Claude. **Rahasia, hanya `.env` backend** (disensor di log, tidak pernah ke frontend/`VITE_`) |
 | | `ANTHROPIC_BASE_URL` | kosong | Opsional (proxy/gateway); kosong = API Anthropic |
 | | `ANTHROPIC_EFFORT` | `medium` | `low`…`max`; kosong = default model |
-| | `GEMINI_API_KEY` | kosong | Key Gemini (Google AI Studio). **Rahasia, hanya `.env` backend**; `AI_API_KEY` dipakai bila `AI_PROVIDER=gemini` dan ini kosong |
+| | `GEMINI_API_KEY` | kosong | Key Gemini (Google AI Studio). **Rahasia, hanya di backend**; bisa juga diisi dari Settings › Provider AI (disimpan terenkripsi, mengalahkan `.env`); `AI_API_KEY` dipakai bila `AI_PROVIDER=gemini` dan ini kosong |
 | | `GEMINI_BASE_URL` | kosong | Opsional (proxy/gateway); kosong = Gemini Developer API |
 | | `GEMINI_PRICES` | kosong | JSON `{"<model>": [input, output]}` dalam USD per 1 juta token, **diisi sendiri dari halaman harga resmi Google**. Model tanpa harga ditolak (biaya tidak pernah 0 diam-diam). Token "thinking" dihitung sebagai output |
 | | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Server Ollama lokal |

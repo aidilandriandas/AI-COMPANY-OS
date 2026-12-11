@@ -1794,3 +1794,37 @@ export interface IntegrationsOverview {
   connections: IntegrationConnection[];
   tools: ToolEntry[];
 }
+
+export interface DetectedModel {
+  id: string;
+  label: string;
+  /** true = ada harga; false = belum ada harga (ditolak saat dipakai); null = gratis (lokal) */
+  priced: boolean | null;
+}
+
+export interface AIProviderState {
+  models: DetectedModel[];
+  tested_at: string | null;
+  has_key?: boolean;
+  key_source?: "settings" | "env" | null;
+  key_hint?: string | null;
+  prices?: Record<string, [number, number]>;
+  prices_from_settings?: string[];
+  base_url?: string;
+  base_url_source?: "settings" | "env";
+}
+
+export type AIProvidersView = Record<"anthropic" | "gemini" | "ollama", AIProviderState>;
+
+export interface AIProviderTestResult {
+  ok: boolean;
+  message: string;
+  models: DetectedModel[];
+}
+
+export interface AIProviderUpdate {
+  api_key?: string;
+  clear_key?: boolean;
+  gemini_prices?: Record<string, [number, number]>;
+  ollama_base_url?: string;
+}
